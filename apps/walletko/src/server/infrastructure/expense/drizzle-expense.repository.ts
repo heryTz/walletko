@@ -8,7 +8,7 @@ import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
 import { Name } from "src/server/domain/shared/value-object/name";
 import { Tag } from "src/server/domain/tag/tag";
-import { db } from "src/server/infrastructure/db/client";
+import type { DrizzleDb } from "src/server/infrastructure/db/client";
 import {
   expenseAllocations,
   tags,
@@ -18,7 +18,10 @@ import {
 import type { DrizzleTx } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 
 export class DrizzleExpenseRepository implements ExpenseRepository {
-  constructor(private uow: UnitOfWork<DrizzleTx>) {}
+  constructor(
+    private db: DrizzleDb,
+    private uow: UnitOfWork<DrizzleTx>,
+  ) {}
 
   async save(expense: Expense): Promise<void> {
     const d = expense.data;
@@ -109,7 +112,7 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
   }
 
   async findOne(id: Id, userId: Id): Promise<Expense | null> {
-    const [txRow] = await db
+    const [txRow] = await this.db
       .select()
       .from(transactions)
       .where(
@@ -123,11 +126,11 @@ export class DrizzleExpenseRepository implements ExpenseRepository {
     if (!txRow) return null;
 
     const [allocationRows, tagRows] = await Promise.all([
-      db
+      this.db
         .select()
         .from(expenseAllocations)
         .where(eq(expenseAllocations.transactionId, id.value)),
-      db
+      this.db
         .select({
           id: tags.id,
           name: tags.name,

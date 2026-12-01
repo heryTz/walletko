@@ -55,9 +55,9 @@ export const addPotFn = createServerFn({ method: "POST" })
   .validator(addPotSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     const result = await new AddPotService({
-      potRepo: new DrizzlePotRepository(uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       uow,
     }).execute({ ...data, userId });
     return { id: result.id };
@@ -74,9 +74,9 @@ export const editPotFn = createServerFn({ method: "POST" })
   .validator(editPotSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new EditPotService({
-      potRepo: new DrizzlePotRepository(uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       uow,
     }).execute({ ...data, userId });
   });
@@ -99,9 +99,9 @@ export const editAllocationFn = createServerFn({ method: "POST" })
   .validator(editAllocationSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new EditAllocationService({
-      potRepo: new DrizzlePotRepository(uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       uow,
     }).execute({ ...data, userId });
   });
@@ -128,9 +128,9 @@ export const archivePotFn = createServerFn({ method: "POST" })
   .validator(archivePotSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new ArchivePotService({
-      potRepo: new DrizzlePotRepository(uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       transferRepo: new DrizzlePotTransferRepository(uow),
       uow,
     }).execute({ ...data, userId });
@@ -157,9 +157,9 @@ export const createPotTransferFn = createServerFn({ method: "POST" })
   .validator(createPotTransferSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new CreatePotTransferService({
-      potRepo: new DrizzlePotRepository(uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       transferRepo: new DrizzlePotTransferRepository(uow),
       uow,
     }).execute({ ...data, userId });

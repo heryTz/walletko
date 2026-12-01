@@ -1,9 +1,11 @@
 import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
-import { db } from "src/server/infrastructure/db/client";
+import type { DrizzleDb } from "src/server/infrastructure/db/client";
 
-export type DrizzleTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type DrizzleTx = Parameters<Parameters<DrizzleDb["transaction"]>[0]>[0];
 
 export class DrizzleUnitOfWork implements UnitOfWork<DrizzleTx> {
+  constructor(private db: DrizzleDb) {}
+
   private ops: ((tx: DrizzleTx) => Promise<void>)[] = [];
 
   register(op: (tx: DrizzleTx) => Promise<void>): void {
@@ -14,7 +16,7 @@ export class DrizzleUnitOfWork implements UnitOfWork<DrizzleTx> {
     const ops = this.ops;
     this.ops = [];
     if (ops.length === 0) return;
-    await db.transaction(async (tx) => {
+    await this.db.transaction(async (tx) => {
       for (const op of ops) {
         await op(tx);
       }

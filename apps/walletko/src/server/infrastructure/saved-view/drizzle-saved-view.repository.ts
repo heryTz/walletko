@@ -4,7 +4,7 @@ import type { SavedViewRepository } from "src/server/domain/saved-view/saved-vie
 import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
-import { db } from "src/server/infrastructure/db/client";
+import type { DrizzleDb } from "src/server/infrastructure/db/client";
 import { savedViews } from "src/server/infrastructure/db/schema";
 
 function rowToEntity(row: typeof savedViews.$inferSelect): SavedView {
@@ -21,9 +21,11 @@ function rowToEntity(row: typeof savedViews.$inferSelect): SavedView {
 }
 
 export class DrizzleSavedViewRepository implements SavedViewRepository {
+  constructor(private db: DrizzleDb) {}
+
   async save(view: SavedView): Promise<void> {
     const d = view.data;
-    await db
+    await this.db
       .insert(savedViews)
       .values({
         id: d.id.value,
@@ -46,7 +48,7 @@ export class DrizzleSavedViewRepository implements SavedViewRepository {
   }
 
   async findById(id: Id, userId: Id): Promise<SavedView | null> {
-    const [row] = await db
+    const [row] = await this.db
       .select()
       .from(savedViews)
       .where(
@@ -56,7 +58,7 @@ export class DrizzleSavedViewRepository implements SavedViewRepository {
   }
 
   async existsByName(name: Name, userId: Id): Promise<boolean> {
-    const [row] = await db
+    const [row] = await this.db
       .select({ id: savedViews.id })
       .from(savedViews)
       .where(
@@ -69,7 +71,7 @@ export class DrizzleSavedViewRepository implements SavedViewRepository {
   }
 
   async remove(id: Id, userId: Id): Promise<void> {
-    await db
+    await this.db
       .delete(savedViews)
       .where(
         and(eq(savedViews.id, id.value), eq(savedViews.userId, userId.value)),
