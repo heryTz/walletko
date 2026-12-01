@@ -9,12 +9,15 @@ import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
 import { Name } from "src/server/domain/shared/value-object/name";
 import { Percentage } from "src/server/domain/shared/value-object/percentage";
-import { db } from "src/server/infrastructure/db/client";
+import type { DrizzleDb } from "src/server/infrastructure/db/client";
 import { pots } from "src/server/infrastructure/db/schema";
 import type { DrizzleTx } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 
 export class DrizzlePotRepository implements PotRepository {
-  constructor(private uow: UnitOfWork<DrizzleTx>) {}
+  constructor(
+    private db: DrizzleDb,
+    private uow: UnitOfWork<DrizzleTx>,
+  ) {}
 
   async save(pot: Pot): Promise<void> {
     const d = pot.data;
@@ -60,7 +63,7 @@ export class DrizzlePotRepository implements PotRepository {
     });
 
   async findAll(userId: Id): Promise<Pot[]> {
-    const rows = await db
+    const rows = await this.db
       .select()
       .from(pots)
       .where(and(eq(pots.userId, userId.value), isNull(pots.archivedAt)));
@@ -68,7 +71,7 @@ export class DrizzlePotRepository implements PotRepository {
   }
 
   async findAllWithArchived(userId: Id): Promise<Pot[]> {
-    const rows = await db
+    const rows = await this.db
       .select()
       .from(pots)
       .where(eq(pots.userId, userId.value));
@@ -76,7 +79,7 @@ export class DrizzlePotRepository implements PotRepository {
   }
 
   async findSnapshot(userId: Id): Promise<PotSnapshot[]> {
-    const rows = await db.execute<{
+    const rows = await this.db.execute<{
       id: string;
       name: string;
       percentage: number;

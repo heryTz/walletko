@@ -32,15 +32,15 @@ export const receiveIncomeFn = createServerFn({ method: "POST" })
     const userId = context.session.user.id;
 
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(),
+      new DrizzleTagRepository(db),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     const result = await new ReceiveIncomeService({
-      incomeRepo: new DrizzleIncomeRepository(uow),
-      potRepo: new DrizzlePotRepository(uow),
+      incomeRepo: new DrizzleIncomeRepository(db, uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       uow,
     }).execute({
       name: data.name,
@@ -58,8 +58,8 @@ export const getIncomeFn = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
-    const incomeRepo = new DrizzleIncomeRepository(uow);
+    const uow = new DrizzleUnitOfWork(db);
+    const incomeRepo = new DrizzleIncomeRepository(db, uow);
     const income = await incomeRepo.findOne(new Id(data.id), new Id(userId));
     if (!income) throw new Error("Income not found");
 
@@ -92,14 +92,14 @@ export const updateIncomeFn = createServerFn({ method: "POST" })
     const userId = context.session.user.id;
 
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(),
+      new DrizzleTagRepository(db),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new UpdateIncomeService({
-      incomeRepo: new DrizzleIncomeRepository(uow),
+      incomeRepo: new DrizzleIncomeRepository(db, uow),
       uow,
     }).execute({
       id: data.id,
@@ -119,11 +119,11 @@ export const cancelIncomeFn = createServerFn({ method: "POST" })
   .validator(cancelIncomeSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     try {
       await new CancelIncomeService({
-        incomeRepo: new DrizzleIncomeRepository(uow),
-        potRepo: new DrizzlePotRepository(uow),
+        incomeRepo: new DrizzleIncomeRepository(db, uow),
+        potRepo: new DrizzlePotRepository(db, uow),
         cancellationRepo: new DrizzleIncomeCancellationRepository(uow),
         uow,
       }).execute({ incomeId: data.id, userId });

@@ -60,8 +60,8 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          const uow = new DrizzleUnitOfWork();
-          const potRepo = new DrizzlePotRepository(uow);
+          const uow = new DrizzleUnitOfWork(db);
+          const potRepo = new DrizzlePotRepository(db, uow);
           try {
             await new ProvisionNewUserService({ potRepo, uow }).execute({
               userId: user.id,

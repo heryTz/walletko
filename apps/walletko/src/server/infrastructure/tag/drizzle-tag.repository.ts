@@ -4,12 +4,14 @@ import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
 import { Tag } from "src/server/domain/tag/tag";
 import type { TagRepository } from "src/server/domain/tag/tag.repository";
-import { db } from "src/server/infrastructure/db/client";
+import type { DrizzleDb } from "src/server/infrastructure/db/client";
 import { tags } from "src/server/infrastructure/db/schema";
 
 export class DrizzleTagRepository implements TagRepository {
+  constructor(private db: DrizzleDb) {}
+
   async findAll(userId: Id): Promise<Tag[]> {
-    const rows = await db
+    const rows = await this.db
       .select()
       .from(tags)
       .where(eq(tags.userId, userId.value));
@@ -26,7 +28,7 @@ export class DrizzleTagRepository implements TagRepository {
   }
 
   async save(tag: Tag): Promise<void> {
-    await db
+    await this.db
       .insert(tags)
       .values({
         id: tag.data.id.value,
@@ -41,7 +43,7 @@ export class DrizzleTagRepository implements TagRepository {
   }
 
   async findById(id: Id, userId: Id): Promise<Tag | null> {
-    const [row] = await db
+    const [row] = await this.db
       .select()
       .from(tags)
       .where(and(eq(tags.id, id.value), eq(tags.userId, userId.value)));
@@ -56,7 +58,7 @@ export class DrizzleTagRepository implements TagRepository {
   }
 
   async existsByName(name: Name, userId: Id): Promise<boolean> {
-    const [row] = await db
+    const [row] = await this.db
       .select({ id: tags.id })
       .from(tags)
       .where(and(eq(tags.name, name.value), eq(tags.userId, userId.value)));
@@ -64,7 +66,7 @@ export class DrizzleTagRepository implements TagRepository {
   }
 
   async remove(id: Id, userId: Id): Promise<void> {
-    await db
+    await this.db
       .delete(tags)
       .where(and(eq(tags.id, id.value), eq(tags.userId, userId.value)));
   }

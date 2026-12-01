@@ -16,7 +16,7 @@ export const listTagsFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const userId = new Id(context.session.user.id);
-    const repo = new DrizzleTagRepository();
+    const repo = new DrizzleTagRepository(db);
     const tagEntities = await repo.findAll(userId);
     return tagEntities.map((t) => ({
       id: t.data.id.value,
@@ -44,8 +44,8 @@ export const addTagFn = createServerFn({ method: "POST" })
   .validator(addTagSchema)
   .handler(async ({ context, data }) => {
     const service = new AddTagService({
-      tagRepo: new DrizzleTagRepository(),
-      uow: new DrizzleUnitOfWork(),
+      tagRepo: new DrizzleTagRepository(db),
+      uow: new DrizzleUnitOfWork(db),
     });
     try {
       await service.execute({
@@ -68,8 +68,8 @@ export const editTagFn = createServerFn({ method: "POST" })
   .validator(editTagSchema)
   .handler(async ({ context, data }) => {
     const service = new EditTagService({
-      tagRepo: new DrizzleTagRepository(),
-      uow: new DrizzleUnitOfWork(),
+      tagRepo: new DrizzleTagRepository(db),
+      uow: new DrizzleUnitOfWork(db),
     });
     try {
       await service.execute({
@@ -90,8 +90,8 @@ export const deleteTagFn = createServerFn({ method: "POST" })
   .validator(deleteTagSchema)
   .handler(async ({ context, data }) => {
     const service = new DeleteTagService({
-      tagRepo: new DrizzleTagRepository(),
-      uow: new DrizzleUnitOfWork(),
+      tagRepo: new DrizzleTagRepository(db),
+      uow: new DrizzleUnitOfWork(db),
     });
     await service.execute({ tagId: data.id, userId: context.session.user.id });
   });

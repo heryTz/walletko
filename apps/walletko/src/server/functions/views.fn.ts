@@ -82,8 +82,8 @@ export const createViewFn = createServerFn({ method: "POST" })
   .validator(saveViewSchema)
   .handler(async ({ context, data }) => {
     const service = new CreateViewService({
-      viewRepo: new DrizzleSavedViewRepository(),
-      uow: new DrizzleUnitOfWork(),
+      viewRepo: new DrizzleSavedViewRepository(db),
+      uow: new DrizzleUnitOfWork(db),
     });
     try {
       await service.execute({
@@ -107,8 +107,8 @@ export const updateViewFn = createServerFn({ method: "POST" })
   .validator(updateViewSchema)
   .handler(async ({ context, data }) => {
     const service = new UpdateViewService({
-      viewRepo: new DrizzleSavedViewRepository(),
-      uow: new DrizzleUnitOfWork(),
+      viewRepo: new DrizzleSavedViewRepository(db),
+      uow: new DrizzleUnitOfWork(db),
     });
     try {
       await service.execute({
@@ -131,8 +131,8 @@ export const deleteViewFn = createServerFn({ method: "POST" })
   .validator(viewIdSchema)
   .handler(async ({ context, data }) => {
     const service = new DeleteViewService({
-      viewRepo: new DrizzleSavedViewRepository(),
-      uow: new DrizzleUnitOfWork(),
+      viewRepo: new DrizzleSavedViewRepository(db),
+      uow: new DrizzleUnitOfWork(db),
     });
     await service.execute({ viewId: data.id, userId: context.session.user.id });
   });

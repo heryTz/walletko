@@ -36,15 +36,15 @@ export const payExpenseFn = createServerFn({ method: "POST" })
     const userId = context.session.user.id;
 
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(),
+      new DrizzleTagRepository(db),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     const result = await new PayExpenseService({
-      expenseRepo: new DrizzleExpenseRepository(uow),
-      potRepo: new DrizzlePotRepository(uow),
+      expenseRepo: new DrizzleExpenseRepository(db, uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       uow,
     }).execute({
       name: data.name,
@@ -62,8 +62,8 @@ export const getExpenseFn = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string() }))
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
-    const expenseRepo = new DrizzleExpenseRepository(uow);
+    const uow = new DrizzleUnitOfWork(db);
+    const expenseRepo = new DrizzleExpenseRepository(db, uow);
     const expense = await expenseRepo.findOne(new Id(data.id), new Id(userId));
     if (!expense) throw new Error("Expense not found");
 
@@ -98,14 +98,14 @@ export const updateExpenseFn = createServerFn({ method: "POST" })
     const userId = context.session.user.id;
 
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(),
+      new DrizzleTagRepository(db),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new UpdateExpenseService({
-      expenseRepo: new DrizzleExpenseRepository(uow),
+      expenseRepo: new DrizzleExpenseRepository(db, uow),
       uow,
     }).execute({
       id: data.id,
@@ -125,10 +125,10 @@ export const cancelExpenseFn = createServerFn({ method: "POST" })
   .validator(cancelExpenseSchema)
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
-    const uow = new DrizzleUnitOfWork();
+    const uow = new DrizzleUnitOfWork(db);
     await new CancelExpenseService({
-      expenseRepo: new DrizzleExpenseRepository(uow),
-      potRepo: new DrizzlePotRepository(uow),
+      expenseRepo: new DrizzleExpenseRepository(db, uow),
+      potRepo: new DrizzlePotRepository(db, uow),
       cancellationRepo: new DrizzleExpenseCancellationRepository(uow),
       uow,
     }).execute({ expenseId: data.id, userId });
