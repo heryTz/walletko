@@ -1,37 +1,35 @@
 import { DeleteTagService } from "src/server/application/tag/delete-tag.service";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { makeTag } from "src/server/domain/tag/tag.factory";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
-import { InMemoryTagRepository } from "src/server/infrastructure/tag/in-memory-tag.repository";
+import type { TagRepository } from "src/server/domain/tag/tag.repository";
+import { mockPort } from "tests/helpers/mock-port";
+
+const setup = () => {
+  const tagRepo = mockPort<TagRepository>();
+  const uow = mockPort<UnitOfWork>();
+  const service = new DeleteTagService({ tagRepo, uow });
+  return { tagRepo, uow, service };
+};
 
 describe("DeleteTagService", () => {
   const userId = Id.generate().value;
-  let repo: InMemoryTagRepository;
-  let uow: InMemoryUnitOfWork;
-  let service: DeleteTagService;
+  const tagId = Id.generate().value;
 
-  beforeEach(() => {
-    repo = new InMemoryTagRepository();
-    uow = new InMemoryUnitOfWork();
-    service = new DeleteTagService({ tagRepo: repo, uow });
-  });
+  it("removes the user's tag", async () => {
+    const { tagRepo, service } = setup();
 
-  it("removes the tag from the repository", async () => {
-    const tag = makeTag({ userId });
-    repo.all().push(tag);
+    await service.execute({ tagId, userId });
 
-    await service.execute({ tagId: tag.data.id.value, userId });
-
-    expect(repo.all()).toHaveLength(0);
+    const [removedId, ownerId] = tagRepo.remove.mock.calls[0];
+    expect(removedId.value).toBe(tagId);
+    expect(ownerId.value).toBe(userId);
   });
 
   it("commits the unit of work", async () => {
-    const tag = makeTag({ userId });
-    repo.all().push(tag);
-    const commitSpy = vi.spyOn(uow, "commit");
+    const { uow, service } = setup();
 
-    await service.execute({ tagId: tag.data.id.value, userId });
+    await service.execute({ tagId, userId });
 
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+    expect(uow.commit).toHaveBeenCalledTimes(1);
   });
 });
