@@ -1,13 +1,15 @@
 # CLAUDE.md
 
-- Never use Tailwind palette color classes (e.g. `bg-green-500`, `text-sky-600`, `text-emerald-*`) in components. Every color must come from a semantic CSS token registered in `@theme inline` (e.g. `bg-income-subtle`, `text-transfer`, `bg-destructive-subtle`). Dark mode is handled by swapping token values in `.dark {}` — never use `dark:` prefixes on color classes.
+## General rules
+
+- Node.js + pnpm + Turborepo. Use `pnpm`, never `npm`/`yarn`/`bun`. Run workspace tasks through turbo or `pnpm --filter <pkg> <script>`.
 - Never add comments to code unless I explicitly ask for them.
 - When grilling, ask one question at a time.
 - Prefer `type` over `interface` unless the shape will be implemented by a class (`implements`).
 - Always define Zod schemas as named constants above the component that uses them, never inline in JSX or validators.
 - Inside React components, prefer arrow functions over `function` declarations for handlers and callbacks.
-- Always use existing UI components (e.g. `Button`, `Input`) instead of raw HTML elements when an equivalent exists. If an elementary, reusable piece of UI has no existing component, create one rather than inlining raw markup.
-- Build on shadcn/ui components and its design system as much as possible. Prefer adding/composing shadcn/ui primitives over hand-rolling new ones, and follow shadcn/ui conventions (composition, variants via `cva`, the `cn` helper) when extending them.
+- UI: build on shadcn/ui, style only through theme tokens (no palette colors, no `dark:` color prefixes, no arbitrary font sizes), and share a component only once a second feature uses it (ADR 0002).
+- Tests follow ADR 0001.
 
 ## Commits, branching & PRs
 
