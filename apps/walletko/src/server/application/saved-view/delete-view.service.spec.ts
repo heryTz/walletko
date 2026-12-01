@@ -1,47 +1,35 @@
 import { DeleteViewService } from "src/server/application/saved-view/delete-view.service";
-import { makeSavedView } from "src/server/domain/saved-view/saved-view.factory";
+import type { SavedViewRepository } from "src/server/domain/saved-view/saved-view.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { InMemorySavedViewRepository } from "src/server/infrastructure/saved-view/in-memory-saved-view.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { mockPort } from "tests/helpers/mock-port";
+
+const setup = () => {
+  const viewRepo = mockPort<SavedViewRepository>();
+  const uow = mockPort<UnitOfWork>();
+  const service = new DeleteViewService({ viewRepo, uow });
+  return { viewRepo, uow, service };
+};
 
 describe("DeleteViewService", () => {
   const userId = Id.generate().value;
-  let repo: InMemorySavedViewRepository;
-  let uow: InMemoryUnitOfWork;
-  let service: DeleteViewService;
+  const viewId = Id.generate().value;
 
-  beforeEach(() => {
-    repo = new InMemorySavedViewRepository();
-    uow = new InMemoryUnitOfWork();
-    service = new DeleteViewService({ viewRepo: repo, uow });
-  });
+  it("removes the view scoped to the requesting user", async () => {
+    const { viewRepo, service } = setup();
 
-  it("removes the view from the repository", async () => {
-    const view = makeSavedView({ name: "YouTube", userId });
-    await repo.save(view);
+    await service.execute({ viewId, userId });
 
-    await service.execute({ viewId: view.data.id.value, userId });
-
-    expect(repo.all()).toHaveLength(0);
-  });
-
-  it("does not remove views belonging to other users", async () => {
-    const otherUserId = Id.generate().value;
-    const view = makeSavedView({ name: "YouTube", userId: otherUserId });
-    await repo.save(view);
-
-    await service.execute({ viewId: view.data.id.value, userId });
-
-    expect(repo.all()).toHaveLength(1);
+    const [removedId, ownerId] = viewRepo.remove.mock.calls[0];
+    expect(removedId.value).toBe(viewId);
+    expect(ownerId.value).toBe(userId);
   });
 
   it("commits the unit of work", async () => {
-    const view = makeSavedView({ name: "YouTube", userId });
-    await repo.save(view);
-    const commitSpy = vi.spyOn(uow, "commit");
+    const { uow, service } = setup();
 
-    await service.execute({ viewId: view.data.id.value, userId });
+    await service.execute({ viewId, userId });
 
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+    expect(uow.commit).toHaveBeenCalledTimes(1);
   });
 });

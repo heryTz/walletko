@@ -1,26 +1,27 @@
 import { CreateViewService } from "src/server/application/saved-view/create-view.service";
-import { makeSavedView } from "src/server/domain/saved-view/saved-view.factory";
+import type { SavedViewRepository } from "src/server/domain/saved-view/saved-view.repository";
 import { SavedViewNameConflictError } from "src/server/domain/saved-view/saved-view-name-conflict.error";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { InMemorySavedViewRepository } from "src/server/infrastructure/saved-view/in-memory-saved-view.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { mockPort } from "tests/helpers/mock-port";
+
+const setup = () => {
+  const viewRepo = mockPort<SavedViewRepository>();
+  const uow = mockPort<UnitOfWork>();
+  viewRepo.existsByName.mockResolvedValue(false);
+  const service = new CreateViewService({ viewRepo, uow });
+  return { viewRepo, uow, service };
+};
 
 describe("CreateViewService", () => {
   const userId = Id.generate().value;
-  let repo: InMemorySavedViewRepository;
-  let uow: InMemoryUnitOfWork;
-  let service: CreateViewService;
-
-  beforeEach(() => {
-    repo = new InMemorySavedViewRepository();
-    uow = new InMemoryUnitOfWork();
-    service = new CreateViewService({ viewRepo: repo, uow });
-  });
 
   it("saves a view with the given name and userId", async () => {
+    const { viewRepo, service } = setup();
+
     await service.execute({ name: "YouTube", nameFilter: "youtube", userId });
 
-    const [saved] = repo.all();
+    const [saved] = viewRepo.save.mock.calls[0];
     expect(saved.data.name.value).toBe("YouTube");
     expect(saved.data.userId.value).toBe(userId);
     expect(saved.data.nameFilter).toBe("youtube");
@@ -28,7 +29,9 @@ describe("CreateViewService", () => {
   });
 
   it("saves description and tagIds when provided", async () => {
+    const { viewRepo, service } = setup();
     const tagId = Id.generate().value;
+
     await service.execute({
       name: "Loan John",
       description: "Money I lent to John",
@@ -36,22 +39,28 @@ describe("CreateViewService", () => {
       userId,
     });
 
-    const [saved] = repo.all();
+    const [saved] = viewRepo.save.mock.calls[0];
     expect(saved.data.description).toBe("Money I lent to John");
     expect(saved.data.tagIds).toEqual([tagId]);
   });
 
-  it("throws SavedViewNameConflictError when a view with the same name already exists", async () => {
-    await repo.save(makeSavedView({ name: "YouTube", userId }));
+  it("commits the unit of work", async () => {
+    const { uow, service } = setup();
 
-    await expect(
-      service.execute({ name: "YouTube", nameFilter: "youtube", userId }),
-    ).rejects.toThrow(SavedViewNameConflictError);
+    await service.execute({ name: "YouTube", nameFilter: "youtube", userId });
+
+    expect(uow.commit).toHaveBeenCalledTimes(1);
   });
 
-  it("commits the unit of work", async () => {
-    const commitSpy = vi.spyOn(uow, "commit");
-    await service.execute({ name: "YouTube", nameFilter: "youtube", userId });
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+  describe("when a view with the same name already exists", () => {
+    it("throws SavedViewNameConflictError without saving", async () => {
+      const { viewRepo, service } = setup();
+      viewRepo.existsByName.mockResolvedValue(true);
+
+      await expect(
+        service.execute({ name: "YouTube", nameFilter: "youtube", userId }),
+      ).rejects.toThrow(SavedViewNameConflictError);
+      expect(viewRepo.save).not.toHaveBeenCalled();
+    });
   });
 });

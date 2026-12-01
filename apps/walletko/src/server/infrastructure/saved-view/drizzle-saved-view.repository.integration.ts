@@ -1,0 +1,141 @@
+import { createId } from "@paralleldrive/cuid2";
+import { makeSavedView } from "src/server/domain/saved-view/saved-view.factory";
+import { Id } from "src/server/domain/shared/value-object/id";
+import { Name } from "src/server/domain/shared/value-object/name";
+import { DrizzleSavedViewRepository } from "src/server/infrastructure/saved-view/drizzle-saved-view.repository";
+import { createTestDb, type TestDb } from "tests/helpers/db";
+import { truncateAll } from "tests/helpers/truncate";
+
+describe("DrizzleSavedViewRepository", () => {
+  let db: TestDb;
+  let cleanup: () => Promise<void>;
+  let repo: DrizzleSavedViewRepository;
+
+  beforeAll(async () => {
+    ({ db, cleanup } = await createTestDb(
+      `test_saved_view_repo_${createId()}`,
+    ));
+    repo = new DrizzleSavedViewRepository(db);
+  });
+
+  afterAll(async () => {
+    await cleanup();
+  });
+
+  beforeEach(async () => {
+    await truncateAll(db);
+  });
+
+  it("finds a saved view by id with all its fields", async () => {
+    const userId = Id.generate().value;
+    const tagId = Id.generate().value;
+    const view = makeSavedView({
+      name: "YouTube",
+      description: "Video subscriptions",
+      nameFilter: "youtube",
+      tagIds: [tagId],
+      userId,
+    });
+
+    await repo.save(view);
+
+    const found = await repo.findById(view.data.id, new Id(userId));
+    expect(found?.data.id.value).toBe(view.data.id.value);
+    expect(found?.data.userId.value).toBe(userId);
+    expect(found?.data.name.value).toBe("YouTube");
+    expect(found?.data.description).toBe("Video subscriptions");
+    expect(found?.data.nameFilter).toBe("youtube");
+    expect(found?.data.tagIds).toEqual([tagId]);
+  });
+
+  it("keeps empty optional fields as null and no tags", async () => {
+    const userId = Id.generate().value;
+    const view = makeSavedView({ userId });
+
+    await repo.save(view);
+
+    const found = await repo.findById(view.data.id, new Id(userId));
+    expect(found?.data.description).toBeNull();
+    expect(found?.data.nameFilter).toBeNull();
+    expect(found?.data.tagIds).toEqual([]);
+  });
+
+  it("updates the fields when saving an existing view", async () => {
+    const userId = Id.generate().value;
+    const view = makeSavedView({ name: "Old", nameFilter: "old", userId });
+    await repo.save(view);
+    const tagId = Id.generate().value;
+
+    view.update({
+      name: new Name("New"),
+      description: "Updated",
+      nameFilter: "new",
+      tagIds: [tagId],
+    });
+    await repo.save(view);
+
+    const found = await repo.findById(view.data.id, new Id(userId));
+    expect(found?.data.name.value).toBe("New");
+    expect(found?.data.description).toBe("Updated");
+    expect(found?.data.nameFilter).toBe("new");
+    expect(found?.data.tagIds).toEqual([tagId]);
+  });
+
+  it("does not find another user's view by id", async () => {
+    const view = makeSavedView({ userId: Id.generate().value });
+    await repo.save(view);
+
+    const found = await repo.findById(view.data.id, Id.generate());
+
+    expect(found).toBeNull();
+  });
+
+  describe("existsByName", () => {
+    it("is true when the user owns a view with that name", async () => {
+      const userId = Id.generate().value;
+      await repo.save(makeSavedView({ name: "YouTube", userId }));
+
+      const exists = await repo.existsByName(
+        new Name("YouTube"),
+        new Id(userId),
+      );
+
+      expect(exists).toBe(true);
+    });
+
+    it("is false when only another user owns a view with that name", async () => {
+      await repo.save(
+        makeSavedView({ name: "YouTube", userId: Id.generate().value }),
+      );
+
+      const exists = await repo.existsByName(
+        new Name("YouTube"),
+        Id.generate(),
+      );
+
+      expect(exists).toBe(false);
+    });
+  });
+
+  describe("remove", () => {
+    it("deletes the user's view", async () => {
+      const userId = Id.generate().value;
+      const view = makeSavedView({ userId });
+      await repo.save(view);
+
+      await repo.remove(view.data.id, new Id(userId));
+
+      expect(await repo.findById(view.data.id, new Id(userId))).toBeNull();
+    });
+
+    it("leaves another user's view in place", async () => {
+      const userId = Id.generate().value;
+      const view = makeSavedView({ userId });
+      await repo.save(view);
+
+      await repo.remove(view.data.id, Id.generate());
+
+      expect(await repo.findById(view.data.id, new Id(userId))).not.toBeNull();
+    });
+  });
+});
