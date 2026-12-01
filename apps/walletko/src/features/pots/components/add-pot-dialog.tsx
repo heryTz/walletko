@@ -29,10 +29,10 @@ type Props = {
   open: boolean;
   onClose: () => void;
   existingPots: Pot[];
-  initialPct?: number;
 };
 
 const NEW_POT_ID = "__new__";
+const NEW_POT_LABEL = "New Pot";
 
 const POT_COLOR_PALETTE = [
   "#4fb8b2",
@@ -60,40 +60,20 @@ const addPotFormSchema = z
   .refine(
     (data) => data.allocations.reduce((s, a) => s + a.percentage, 0) === 100,
     { message: "Allocations must total 100%", path: ["allocations"] },
-  )
-  .refine(
-    (data) =>
-      (data.allocations.find((a) => a.id === NEW_POT_ID)?.percentage ?? 0) >= 1,
-    { message: "New pot must have at least 1%", path: ["allocations"] },
   );
 
-function computeInitialAllocations(
-  existingPots: Pot[],
-  initialPct?: number,
-): ModalAllocation[] {
-  const general = existingPots.find((p) => p.isDefault);
-  const stolen = (() => {
-    if (!general) return 0;
-    const raw = initialPct ?? Math.floor(general.percentage / 2);
-    return Math.max(0, Math.min(raw, general.percentage - 1));
-  })();
-
+function computeInitialAllocations(existingPots: Pot[]): ModalAllocation[] {
   return [
-    ...existingPots.map((p) => ({
-      id: p.id,
-      name: p.name,
-      percentage: p.isDefault ? p.percentage - stolen : p.percentage,
+    ...existingPots.map(({ id, name, percentage }) => ({
+      id,
+      name,
+      percentage,
     })),
-    { id: NEW_POT_ID, name: "New Pot", percentage: stolen },
+    { id: NEW_POT_ID, name: NEW_POT_LABEL, percentage: 0 },
   ];
 }
 
-export function AddPotDialog({
-  open,
-  onClose,
-  existingPots,
-  initialPct,
-}: Props) {
+export function AddPotDialog({ open, onClose, existingPots }: Props) {
   const formId = useId();
   const qc = useQueryClient();
   const mutation = useMutation({
@@ -109,7 +89,7 @@ export function AddPotDialog({
     defaultValues: {
       name: "",
       color: pickInitialColor(existingPots),
-      allocations: computeInitialAllocations(existingPots, initialPct),
+      allocations: computeInitialAllocations(existingPots),
     },
     validators: { onSubmit: addPotFormSchema },
     onSubmit: ({ value }) => {
@@ -135,7 +115,7 @@ export function AddPotDialog({
       f.reset({
         name: "",
         color: pickInitialColor(existingPots),
-        allocations: computeInitialAllocations(existingPots, initialPct),
+        allocations: computeInitialAllocations(existingPots),
       });
       mutation.reset();
     }
@@ -159,7 +139,20 @@ export function AddPotDialog({
           </DialogHeader>
 
           <div className="space-y-5 py-2">
-            <f.AppField name="name">
+            <f.AppField
+              name="name"
+              listeners={{
+                onChange: ({ value }) => {
+                  f.setFieldValue("allocations", (allocations) =>
+                    allocations.map((a) =>
+                      a.id === NEW_POT_ID
+                        ? { ...a, name: value.trim() || NEW_POT_LABEL }
+                        : a,
+                    ),
+                  );
+                },
+              }}
+            >
               {(field) => (
                 <field.InputField label="Name" placeholder="e.g. Vacation" />
               )}
