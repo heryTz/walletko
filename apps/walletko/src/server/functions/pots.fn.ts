@@ -36,9 +36,12 @@ const addPotSchema = z
   .object({
     name: z.string().trim().min(1),
     color: z.string(),
-    percentage: z.number().int().min(1).max(99),
+    percentage: z.number().int().min(0).max(100),
     otherPots: z.array(
-      z.object({ id: z.string(), percentage: z.number().int().min(1) }),
+      z.object({
+        id: z.string(),
+        percentage: z.number().int().min(0).max(100),
+      }),
     ),
   })
   .refine(
@@ -81,7 +84,10 @@ export const editPotFn = createServerFn({ method: "POST" })
 const editAllocationSchema = z
   .object({
     allPots: z.array(
-      z.object({ id: z.string(), percentage: z.number().int().min(1) }),
+      z.object({
+        id: z.string(),
+        percentage: z.number().int().min(0).max(100),
+      }),
     ),
   })
   .refine((d) => d.allPots.reduce((s, p) => s + p.percentage, 0) === 100, {
@@ -105,7 +111,10 @@ const archivePotSchema = z
     potId: z.string(),
     toPotId: z.string().optional(),
     remainingPotsPercentages: z.array(
-      z.object({ id: z.string(), percentage: z.number().int().min(1) }),
+      z.object({
+        id: z.string(),
+        percentage: z.number().int().min(0).max(100),
+      }),
     ),
   })
   .refine(

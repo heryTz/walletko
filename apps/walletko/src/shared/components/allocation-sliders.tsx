@@ -7,9 +7,27 @@ import { Slider } from "src/shared/ui/slider";
 
 export type AllocationSlidersEntry = AllocationEntry & { name: string };
 
-const MIN_POT_PCT = 1;
+function distributeByLargestRemainder(
+  weights: number[],
+  total: number,
+): number[] {
+  const weightSum = weights.reduce((s, w) => s + w, 0);
+  const effectiveWeights = weightSum === 0 ? weights.map(() => 1) : weights;
+  const effectiveSum = weightSum === 0 ? weights.length : weightSum;
+  const exact = effectiveWeights.map((w) => (w / effectiveSum) * total);
+  const shares = exact.map(Math.floor);
+  const leftover = total - shares.reduce((s, v) => s + v, 0);
+  exact
+    .map((v, i) => ({ i, remainder: v - shares[i] }))
+    .sort((a, b) => b.remainder - a.remainder)
+    .slice(0, leftover)
+    .forEach(({ i }) => {
+      shares[i] += 1;
+    });
+  return shares;
+}
 
-function redistributeExcludingLocked(
+export function redistributeExcludingLocked(
   pots: AllocationSlidersEntry[],
   changedId: string,
   newValue: number,
@@ -21,39 +39,22 @@ function redistributeExcludingLocked(
   const unlockedOthers = pots.filter(
     (p) => p.id !== changedId && !lockedIds.has(p.id),
   );
-  const clamped = Math.max(
-    MIN_POT_PCT,
-    Math.min(newValue, 100 - lockedSum - unlockedOthers.length * MIN_POT_PCT),
+  const maxValue = 100 - lockedSum;
+  const clamped =
+    unlockedOthers.length === 0
+      ? maxValue
+      : Math.max(0, Math.min(newValue, maxValue));
+  const shares = distributeByLargestRemainder(
+    unlockedOthers.map((p) => p.percentage),
+    maxValue - clamped,
   );
-  const remaining = 100 - clamped - lockedSum;
-  const excess = remaining - unlockedOthers.length * MIN_POT_PCT;
-  const totalUnlocked = unlockedOthers.reduce((s, p) => s + p.percentage, 0);
+  const shareById = new Map(unlockedOthers.map((p, i) => [p.id, shares[i]]));
 
-  const result = pots.map((p) => {
+  return pots.map((p) => {
     if (p.id === changedId) return { ...p, percentage: clamped };
-    if (lockedIds.has(p.id)) return p;
-    const proportional =
-      excess <= 0 || totalUnlocked === 0
-        ? 0
-        : Math.round((p.percentage / totalUnlocked) * excess);
-    return { ...p, percentage: MIN_POT_PCT + proportional };
+    const share = shareById.get(p.id);
+    return share === undefined ? p : { ...p, percentage: share };
   });
-
-  const sum = result.reduce((s, p) => s + p.percentage, 0);
-  if (sum !== 100) {
-    const lastIdx = [...result]
-      .map((p, i) => ({ p, i }))
-      .reverse()
-      .find(({ p }) => p.id !== changedId && !lockedIds.has(p.id))?.i;
-    if (lastIdx !== undefined) {
-      result[lastIdx] = {
-        ...result[lastIdx],
-        percentage: result[lastIdx].percentage + (100 - sum),
-      };
-    }
-  }
-
-  return result;
 }
 
 type ColorBarProps = { pots: AllocationSlidersEntry[]; colors: string[] };
