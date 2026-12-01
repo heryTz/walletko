@@ -1,33 +1,28 @@
 import { EditAllocationService } from "src/server/application/pot/edit-allocation.service";
 import { makePot } from "src/server/domain/pot-collection/pot.factory";
+import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Percentage } from "src/server/domain/shared/value-object/percentage";
-import { InMemoryExpenseRepository } from "src/server/infrastructure/expense/in-memory-expense.repository";
-import { InMemoryIncomeRepository } from "src/server/infrastructure/income/in-memory-income.repository";
-import { InMemoryPotRepository } from "src/server/infrastructure/pot-collection/in-memory-pot.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { mockPort } from "tests/helpers/mock-port";
 
-describe("edit allocation", () => {
-  const userId = Id.generate().value;
-  let potRepo: InMemoryPotRepository;
-  let editAllocationService: EditAllocationService;
-  let uow: InMemoryUnitOfWork;
+const userId = Id.generate().value;
 
-  beforeEach(() => {
-    potRepo = new InMemoryPotRepository({
-      incomeRepository: new InMemoryIncomeRepository(),
-      expenseRepository: new InMemoryExpenseRepository(),
-    });
-    uow = new InMemoryUnitOfWork();
-    editAllocationService = new EditAllocationService({ potRepo, uow });
-  });
+const setup = () => {
+  const pot = makePot({ percentage: new Percentage(60) });
+  const other = makePot({ percentage: new Percentage(40) });
+  const potRepo = mockPort<PotRepository>();
+  const uow = mockPort<UnitOfWork>();
+  potRepo.findAll.mockResolvedValue([pot, other]);
+  const service = new EditAllocationService({ potRepo, uow });
+  return { pot, other, potRepo, uow, service };
+};
 
-  it("redistributes percentages across all pots", async () => {
-    const pot = makePot({ percentage: new Percentage(60) });
-    const other = makePot({ percentage: new Percentage(40) });
-    potRepo.all().push(pot, other);
+describe("EditAllocationService", () => {
+  it("saves every pot with its new percentage", async () => {
+    const { pot, other, potRepo, service } = setup();
 
-    await editAllocationService.execute({
+    await service.execute({
       allPots: [
         { id: pot.data.id.value, percentage: 70 },
         { id: other.data.id.value, percentage: 30 },
@@ -35,21 +30,22 @@ describe("edit allocation", () => {
       userId,
     });
 
-    const savedPot = potRepo.all().find((p) => p.data.id.isEqual(pot.data.id))!;
-    const savedOther = potRepo
-      .all()
-      .find((p) => p.data.id.isEqual(other.data.id))!;
-    expect(savedPot.data.percentage.value).toBe(70);
-    expect(savedOther.data.percentage.value).toBe(30);
+    const saved = potRepo.save.mock.calls.map(([p]) => ({
+      id: p.data.id.value,
+      percentage: p.data.percentage.value,
+    }));
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        { id: pot.data.id.value, percentage: 70 },
+        { id: other.data.id.value, percentage: 30 },
+      ]),
+    );
   });
 
-  it("commits unit of work once", async () => {
-    const pot = makePot({ percentage: new Percentage(60) });
-    const other = makePot({ percentage: new Percentage(40) });
-    potRepo.all().push(pot, other);
+  it("commits the unit of work once", async () => {
+    const { pot, other, uow, service } = setup();
 
-    const commitSpy = vi.spyOn(uow, "commit");
-    await editAllocationService.execute({
+    await service.execute({
       allPots: [
         { id: pot.data.id.value, percentage: 60 },
         { id: other.data.id.value, percentage: 40 },
@@ -57,6 +53,6 @@ describe("edit allocation", () => {
       userId,
     });
 
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+    expect(uow.commit).toHaveBeenCalledTimes(1);
   });
 });
