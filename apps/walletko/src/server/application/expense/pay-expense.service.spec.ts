@@ -1,102 +1,96 @@
 import { PayExpenseService } from "src/server/application/expense/pay-expense.service";
-import { makeIncome } from "src/server/domain/income/income.factory";
-import { makePotAllocation } from "src/server/domain/income/pot-allocation.factory";
-import { makePot } from "src/server/domain/pot-collection/pot.factory";
+import type { ExpenseRepository } from "src/server/domain/expense/expense.repository";
+import { makePotSnapshot } from "src/server/domain/pot-collection/pot.factory";
+import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
-import { InMemoryExpenseRepository } from "src/server/infrastructure/expense/in-memory-expense.repository";
-import { InMemoryIncomeRepository } from "src/server/infrastructure/income/in-memory-income.repository";
-import { InMemoryPotRepository } from "src/server/infrastructure/pot-collection/in-memory-pot.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { mockPort } from "tests/helpers/mock-port";
 
-describe("pay expense", () => {
-  const userId = Id.generate().value;
-  let uow: InMemoryUnitOfWork;
-  let potRepo: InMemoryPotRepository;
-  let expenseRepo: InMemoryExpenseRepository;
-  let incomeRepo: InMemoryIncomeRepository;
-  let payExpense: PayExpenseService;
+const userId = Id.generate().value;
 
-  beforeEach(() => {
-    uow = new InMemoryUnitOfWork();
-    incomeRepo = new InMemoryIncomeRepository();
-    expenseRepo = new InMemoryExpenseRepository();
-    potRepo = new InMemoryPotRepository({
-      incomeRepository: incomeRepo,
-      expenseRepository: expenseRepo,
+const setup = () => {
+  const snapshot = makePotSnapshot({ balance: new Money(20) });
+  const potRepo = mockPort<PotRepository>();
+  const expenseRepo = mockPort<ExpenseRepository>();
+  const uow = mockPort<UnitOfWork>();
+  potRepo.findSnapshot.mockResolvedValue([snapshot]);
+  const service = new PayExpenseService({ uow, potRepo, expenseRepo });
+  return { potId: snapshot.data.pot.data.id.value, expenseRepo, uow, service };
+};
+
+describe("PayExpenseService", () => {
+  it("saves the expense with its name, tags and allocations", async () => {
+    const { potId, expenseRepo, service } = setup();
+
+    await service.execute({
+      name: "Car",
+      drawFrom: [{ potId, amount: 10 }],
+      tags: [{ id: Id.generate().value, name: "tag1" }],
+      userId,
     });
-    payExpense = new PayExpenseService({ uow, potRepo, expenseRepo });
+
+    const [saved] = expenseRepo.save.mock.calls[0];
+    expect(saved.data.name.value).toBe("Car");
+    expect(saved.data.userId.value).toBe(userId);
+    expect(saved.data.tags.map((t) => t.data.name.value)).toEqual(["tag1"]);
+    expect(
+      saved.data.allocations.map((a) => ({
+        potId: a.data.potId.value,
+        amount: a.data.amount.rawCents,
+      })),
+    ).toEqual([{ potId, amount: 1000 }]);
   });
 
-  it("throws when empty draw", async () => {
-    expect.assertions(1);
-    const potId = Id.generate();
-    const pot = makePot({ id: potId, percentage: new Percentage(100) });
-    potRepo.all().push(pot);
-    const incomeId = Id.generate();
-    const income = makeIncome({
-      id: incomeId,
-      allocations: [
-        makePotAllocation({ incomeId, potId, amount: new Money(20) }),
-      ],
+  it("returns the id of the saved expense", async () => {
+    const { potId, expenseRepo, service } = setup();
+
+    const result = await service.execute({
+      name: "Car",
+      drawFrom: [{ potId, amount: 10 }],
+      tags: [],
+      userId,
     });
-    incomeRepo.all().push(income);
-    try {
-      await payExpense.execute({
+
+    const [saved] = expenseRepo.save.mock.calls[0];
+    expect(result).toEqual({ id: saved.data.id.value });
+  });
+
+  it("commits the unit of work", async () => {
+    const { potId, uow, service } = setup();
+
+    await service.execute({
+      name: "Car",
+      drawFrom: [{ potId, amount: 10 }],
+      tags: [],
+      userId,
+    });
+
+    expect(uow.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws without saving when no pot is drawn from", async () => {
+    const { expenseRepo, uow, service } = setup();
+
+    await expect(
+      service.execute({ name: "Car", drawFrom: [], tags: [], userId }),
+    ).rejects.toThrow("Expense requires at least one pot to draw from");
+    expect(expenseRepo.save).not.toHaveBeenCalled();
+    expect(uow.commit).not.toHaveBeenCalled();
+  });
+
+  it("throws without saving when the pot balance is insufficient", async () => {
+    const { potId, expenseRepo, uow, service } = setup();
+
+    await expect(
+      service.execute({
         name: "Car",
-        drawFrom: [],
+        drawFrom: [{ potId, amount: 30 }],
         tags: [],
         userId,
-      });
-    } catch (error) {
-      expect(error).toBeDefined();
-    }
-  });
-
-  it("store with name and tags", async () => {
-    const potId = Id.generate();
-    const pot = makePot({ id: potId, percentage: new Percentage(100) });
-    potRepo.all().push(pot);
-    const incomeId = Id.generate();
-    const income = makeIncome({
-      id: incomeId,
-      allocations: [
-        makePotAllocation({ incomeId, potId, amount: new Money(20) }),
-      ],
-    });
-    incomeRepo.all().push(income);
-    await payExpense.execute({
-      name: "Car",
-      drawFrom: [{ potId: potId.value, amount: 10 }],
-      tags: [{ id: Id.generate().value, name: "tag1" }],
-      userId,
-    });
-    const newExpense = expenseRepo.all()[0];
-    expect(newExpense.data.name.value).toBe("Car");
-    expect(newExpense.data.tags.length).toBe(1);
-    expect(newExpense.data.tags[0].data.name.value).toBe("tag1");
-  });
-
-  it("commit unit of work", async () => {
-    const potId = Id.generate();
-    const pot = makePot({ id: potId, percentage: new Percentage(100) });
-    potRepo.all().push(pot);
-    const incomeId = Id.generate();
-    const income = makeIncome({
-      id: incomeId,
-      allocations: [
-        makePotAllocation({ incomeId, potId, amount: new Money(20) }),
-      ],
-    });
-    incomeRepo.all().push(income);
-    const commitSpy = vi.spyOn(uow, "commit");
-    await payExpense.execute({
-      name: "Car",
-      drawFrom: [{ potId: potId.value, amount: 10 }],
-      tags: [{ id: Id.generate().value, name: "tag1" }],
-      userId,
-    });
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+      }),
+    ).rejects.toThrow("insufficient balance");
+    expect(expenseRepo.save).not.toHaveBeenCalled();
+    expect(uow.commit).not.toHaveBeenCalled();
   });
 });

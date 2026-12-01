@@ -1,62 +1,80 @@
 import { UpdateExpenseService } from "src/server/application/expense/update-expense.service";
 import { makeExpense } from "src/server/domain/expense/expense.factory";
+import type { ExpenseRepository } from "src/server/domain/expense/expense.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { InMemoryExpenseRepository } from "src/server/infrastructure/expense/in-memory-expense.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { Money } from "src/server/domain/shared/value-object/money";
+import { mockPort } from "tests/helpers/mock-port";
 
-describe("update expense", () => {
-  const userId = Id.generate().value;
-  let expenseRepo: InMemoryExpenseRepository;
-  let uow: InMemoryUnitOfWork;
-  let updateExpense: UpdateExpenseService;
+const userId = Id.generate().value;
 
-  beforeEach(() => {
-    expenseRepo = new InMemoryExpenseRepository();
-    uow = new InMemoryUnitOfWork();
-    updateExpense = new UpdateExpenseService({ expenseRepo, uow });
-
-    const existing = makeExpense({ userId: new Id(userId) });
-    expenseRepo.all().push(existing);
+const setup = () => {
+  const expense = makeExpense({
+    userId: new Id(userId),
+    amount: new Money(1000),
   });
+  const expenseRepo = mockPort<ExpenseRepository>();
+  const uow = mockPort<UnitOfWork>();
+  expenseRepo.findOne.mockResolvedValue(expense);
+  const service = new UpdateExpenseService({ expenseRepo, uow });
+  return { expense, expenseRepo, uow, service };
+};
 
-  it("updates name, date, and tags on the stored expense", async () => {
-    const stored = expenseRepo.all()[0];
+describe("UpdateExpenseService", () => {
+  it("updates the expense's name, date and tags", async () => {
+    const { expense, expenseRepo, service } = setup();
     const newDate = new Date("2025-06-01");
 
-    await updateExpense.execute({
-      id: stored.data.id.value,
+    await service.execute({
+      id: expense.data.id.value,
       name: "Updated Name",
       date: newDate,
       tags: [{ id: Id.generate().value, name: "food" }],
       userId,
     });
 
-    const updated = expenseRepo.all()[0];
+    const [updated] = expenseRepo.update.mock.calls[0];
+    expect(updated.data.id.value).toBe(expense.data.id.value);
     expect(updated.data.name.value).toBe("Updated Name");
     expect(updated.data.createdAt.value).toEqual(newDate);
-    expect(updated.data.tags.length).toBe(1);
-    expect(updated.data.tags[0].data.name.value).toBe("food");
+    expect(updated.data.tags.map((t) => t.data.name.value)).toEqual(["food"]);
   });
 
-  it("does not change amount", async () => {
-    const stored = expenseRepo.all()[0];
-    const originalAmount = stored.data.amount.value;
+  it("keeps the amount unchanged", async () => {
+    const { expense, expenseRepo, service } = setup();
 
-    await updateExpense.execute({
-      id: stored.data.id.value,
+    await service.execute({
+      id: expense.data.id.value,
       name: "Updated",
       date: new Date(),
       tags: [],
       userId,
     });
 
-    const updated = expenseRepo.all()[0];
-    expect(updated.data.amount.value).toBe(originalAmount);
+    const [updated] = expenseRepo.update.mock.calls[0];
+    expect(updated.data.amount.rawCents).toBe(100000);
   });
 
-  it("throws when expense not found", async () => {
+  it("commits the unit of work", async () => {
+    const { expense, uow, service } = setup();
+
+    await service.execute({
+      id: expense.data.id.value,
+      name: "Updated",
+      date: new Date(),
+      tags: [],
+      userId,
+    });
+
+    expect(uow.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws without updating when the expense is not found", async () => {
+    const { expenseRepo, uow, service } = setup();
+    expenseRepo.findOne.mockResolvedValue(null);
+
     await expect(
-      updateExpense.execute({
+      service.execute({
         id: Id.generate().value,
         name: "Ghost",
         date: new Date(),
@@ -64,20 +82,7 @@ describe("update expense", () => {
         userId,
       }),
     ).rejects.toThrow("Expense not found");
-  });
-
-  it("commits unit of work", async () => {
-    const stored = expenseRepo.all()[0];
-    const commitSpy = vi.spyOn(uow, "commit");
-
-    await updateExpense.execute({
-      id: stored.data.id.value,
-      name: "Updated",
-      date: new Date(),
-      tags: [],
-      userId,
-    });
-
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+    expect(expenseRepo.update).not.toHaveBeenCalled();
+    expect(uow.commit).not.toHaveBeenCalled();
   });
 });
