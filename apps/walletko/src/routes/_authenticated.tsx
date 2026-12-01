@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, useRouter } from "@tanstack/react-router";
-import { ensureSession } from "src/server/auth/session";
+import { ensureSession } from "src/server/functions/session.fn";
 import { AppLayout } from "src/shared/layout/app-layout";
 import { ErrorState } from "src/shared/ui/error-state";
 
