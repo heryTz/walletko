@@ -1,13 +1,13 @@
 import { createId } from "@paralleldrive/cuid2";
 import { DrizzleListTopPotsQuery } from "src/server/infrastructure/dashboard/drizzle-list-top-pots.query";
-import { createTestDb, type TestDb } from "tests/integration/helpers/db";
+import { createTestDb, type TestDb } from "tests/helpers/db";
 import {
   insertExpenseAllocation,
   insertPot,
   insertPotAllocation,
   insertTransaction,
-} from "tests/integration/helpers/fixtures";
-import { truncateAll } from "tests/integration/helpers/truncate";
+} from "tests/helpers/fixtures";
+import { truncateAll } from "tests/helpers/truncate";
 
 describe("DrizzleListTopPotsQuery", () => {
   let db: TestDb;

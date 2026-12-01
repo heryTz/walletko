@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 import * as schema from "src/server/infrastructure/db/schema";
-import { URL_FILE } from "../setup";
+import { URL_FILE } from "../setup/integration-db";
 
 export type TestDb = ReturnType<typeof drizzle<typeof schema>>;
 

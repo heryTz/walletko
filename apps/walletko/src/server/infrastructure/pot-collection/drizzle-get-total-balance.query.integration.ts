@@ -1,13 +1,13 @@
 import { createId } from "@paralleldrive/cuid2";
 import { DrizzleGetTotalBalanceQuery } from "src/server/infrastructure/pot-collection/drizzle-get-total-balance.query";
-import { createTestDb, type TestDb } from "tests/integration/helpers/db";
+import { createTestDb, type TestDb } from "tests/helpers/db";
 import {
   insertExpenseAllocation,
   insertPot,
   insertPotAllocation,
   insertTransaction,
-} from "tests/integration/helpers/fixtures";
-import { truncateAll } from "tests/integration/helpers/truncate";
+} from "tests/helpers/fixtures";
+import { truncateAll } from "tests/helpers/truncate";
 
 describe("DrizzleGetTotalBalanceQuery", () => {
   let db: TestDb;

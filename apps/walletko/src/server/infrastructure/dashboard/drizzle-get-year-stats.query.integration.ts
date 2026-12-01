@@ -1,13 +1,13 @@
 import { createId } from "@paralleldrive/cuid2";
 import { DrizzleGetYearStatsQuery } from "src/server/infrastructure/dashboard/drizzle-get-year-stats.query";
-import { createTestDb, type TestDb } from "tests/integration/helpers/db";
+import { createTestDb, type TestDb } from "tests/helpers/db";
 import {
   insertExpenseAllocation,
   insertPot,
   insertPotAllocation,
   insertTransaction,
-} from "tests/integration/helpers/fixtures";
-import { truncateAll } from "tests/integration/helpers/truncate";
+} from "tests/helpers/fixtures";
+import { truncateAll } from "tests/helpers/truncate";
 
 describe("DrizzleGetYearStatsQuery", () => {
   let db: TestDb;
