@@ -1,84 +1,88 @@
 import { ReceiveIncomeService } from "src/server/application/income/receive-income.service";
+import type { IncomeRepository } from "src/server/domain/income/income.repository";
 import { makePot } from "src/server/domain/pot-collection/pot.factory";
+import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Percentage } from "src/server/domain/shared/value-object/percentage";
-import { InMemoryExpenseRepository } from "src/server/infrastructure/expense/in-memory-expense.repository";
-import { InMemoryIncomeRepository } from "src/server/infrastructure/income/in-memory-income.repository";
-import { InMemoryPotRepository } from "src/server/infrastructure/pot-collection/in-memory-pot.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { mockPort } from "tests/helpers/mock-port";
 
-describe("receive income", () => {
-  const userId = Id.generate().value;
-  let incomeRepo: InMemoryIncomeRepository;
-  let uow: InMemoryUnitOfWork;
-  let potRepo: InMemoryPotRepository;
-  let receiveIncome: ReceiveIncomeService;
+const userId = Id.generate().value;
 
-  beforeEach(() => {
-    incomeRepo = new InMemoryIncomeRepository();
-    uow = new InMemoryUnitOfWork();
-    potRepo = new InMemoryPotRepository({
-      incomeRepository: incomeRepo,
-      expenseRepository: new InMemoryExpenseRepository(),
-    });
-    receiveIncome = new ReceiveIncomeService({
-      incomeRepo,
-      uow,
-      potRepo,
-    });
-  });
+const setup = () => {
+  const incomeRepo = mockPort<IncomeRepository>();
+  const potRepo = mockPort<PotRepository>();
+  const uow = mockPort<UnitOfWork>();
+  const pot = makePot({ percentage: new Percentage(100) });
+  potRepo.findAll.mockResolvedValue([pot]);
+  const service = new ReceiveIncomeService({ incomeRepo, potRepo, uow });
+  return { incomeRepo, uow, pot, service };
+};
 
-  it("store with correct name, amount and tags", async () => {
-    await potRepo.save(makePot({ percentage: new Percentage(100) }));
-    await receiveIncome.execute({
+describe("ReceiveIncomeService", () => {
+  it("saves the income with its name, amount and tags", async () => {
+    const { incomeRepo, service } = setup();
+
+    await service.execute({
       name: "Mission",
       amount: 100,
       tags: [{ id: Id.generate().value, name: "tag" }],
       userId,
     });
-    const stored = incomeRepo.all()[0];
-    expect(stored.data.name.value).toBe("Mission");
-    expect(stored.data.amount.value).toBe(100);
-    expect(stored.data.tags.length).toBe(1);
-    expect(stored.data.tags[0].data.name.value).toBe("tag");
+
+    const [saved] = incomeRepo.save.mock.calls[0];
+    expect(saved.data.name.value).toBe("Mission");
+    expect(saved.data.amount.value).toBe(100);
+    expect(saved.data.userId.value).toBe(userId);
+    expect(saved.data.tags.map((t) => t.data.name.value)).toEqual(["tag"]);
   });
 
-  it("store with correct allocations", async () => {
-    await potRepo.save(makePot({ percentage: new Percentage(100) }));
-    await receiveIncome.execute({
-      name: "Mission",
-      amount: 100,
-      tags: [],
-      userId,
-    });
-    const stored = incomeRepo.all()[0];
-    expect(stored.data.allocations.length).toBe(1);
-    expect(stored.data.allocations[0].data.amount.value).toBe(100);
+  it("allocates the amount across the user's pots", async () => {
+    const { incomeRepo, pot, service } = setup();
+
+    await service.execute({ name: "Mission", amount: 100, tags: [], userId });
+
+    const [saved] = incomeRepo.save.mock.calls[0];
+    expect(saved.data.allocations).toHaveLength(1);
+    expect(saved.data.allocations[0].data.potId.value).toBe(pot.data.id.value);
+    expect(saved.data.allocations[0].data.amount.value).toBe(100);
   });
 
-  it("commit unit of work", async () => {
-    const commitSpy = vi.spyOn(uow, "commit");
-    await potRepo.save(makePot({ percentage: new Percentage(100) }));
-    await receiveIncome.execute({
-      name: "Mission",
-      amount: 100,
-      tags: [],
-      userId,
-    });
-    expect(commitSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("stores income with provided createdAt", async () => {
-    await potRepo.save(makePot({ percentage: new Percentage(100) }));
+  it("saves the income with the provided createdAt", async () => {
+    const { incomeRepo, service } = setup();
     const createdAt = new Date("2025-06-01T14:30:00.000Z");
-    await receiveIncome.execute({
+
+    await service.execute({
       name: "Mission",
       amount: 100,
       tags: [],
       userId,
       createdAt,
     });
-    const stored = incomeRepo.all()[0];
-    expect(stored.data.createdAt.value).toEqual(createdAt);
+
+    const [saved] = incomeRepo.save.mock.calls[0];
+    expect(saved.data.createdAt.value).toEqual(createdAt);
+  });
+
+  it("returns the id of the saved income", async () => {
+    const { incomeRepo, service } = setup();
+
+    const result = await service.execute({
+      name: "Mission",
+      amount: 100,
+      tags: [],
+      userId,
+    });
+
+    const [saved] = incomeRepo.save.mock.calls[0];
+    expect(result.id).toBe(saved.data.id.value);
+  });
+
+  it("commits the unit of work", async () => {
+    const { uow, service } = setup();
+
+    await service.execute({ name: "Mission", amount: 100, tags: [], userId });
+
+    expect(uow.commit).toHaveBeenCalledTimes(1);
   });
 });

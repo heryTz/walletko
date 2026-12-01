@@ -1,76 +1,82 @@
-import { ReceiveIncomeService } from "src/server/application/income/receive-income.service";
 import { UpdateIncomeService } from "src/server/application/income/update-income.service";
-import { makePot } from "src/server/domain/pot-collection/pot.factory";
+import { makeIncome } from "src/server/domain/income/income.factory";
+import type { IncomeRepository } from "src/server/domain/income/income.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
-import { InMemoryExpenseRepository } from "src/server/infrastructure/expense/in-memory-expense.repository";
-import { InMemoryIncomeRepository } from "src/server/infrastructure/income/in-memory-income.repository";
-import { InMemoryPotRepository } from "src/server/infrastructure/pot-collection/in-memory-pot.repository";
-import { InMemoryUnitOfWork } from "src/server/infrastructure/shared/in-memory-unit-of-work";
+import { Money } from "src/server/domain/shared/value-object/money";
+import { Name } from "src/server/domain/shared/value-object/name";
+import { mockPort } from "tests/helpers/mock-port";
 
-describe("update income", () => {
-  const userId = Id.generate().value;
-  let incomeRepo: InMemoryIncomeRepository;
-  let uow: InMemoryUnitOfWork;
-  let potRepo: InMemoryPotRepository;
-  let updateIncome: UpdateIncomeService;
+const userId = Id.generate().value;
 
-  beforeEach(async () => {
-    incomeRepo = new InMemoryIncomeRepository();
-    uow = new InMemoryUnitOfWork();
-    potRepo = new InMemoryPotRepository({
-      incomeRepository: incomeRepo,
-      expenseRepository: new InMemoryExpenseRepository(),
-    });
-    updateIncome = new UpdateIncomeService({ incomeRepo, uow });
-
-    // Seed an income to update
-    await potRepo.save(makePot({ percentage: new Percentage(100) }));
-    await new ReceiveIncomeService({ incomeRepo, uow, potRepo }).execute({
-      name: "Original",
-      amount: 300,
-      tags: [],
-      userId,
-    });
+const setup = () => {
+  const income = makeIncome({
+    name: new Name("Original"),
+    amount: new Money(300),
+    userId: new Id(userId),
   });
+  const incomeRepo = mockPort<IncomeRepository>();
+  const uow = mockPort<UnitOfWork>();
+  incomeRepo.findOne.mockResolvedValue(income);
+  const service = new UpdateIncomeService({ incomeRepo, uow });
+  return { income, incomeRepo, uow, service };
+};
 
-  it("updates name, date, and tags on the stored income", async () => {
-    const stored = incomeRepo.all()[0];
+describe("UpdateIncomeService", () => {
+  it("updates the name, date and tags of the income", async () => {
+    const { income, incomeRepo, service } = setup();
     const newDate = new Date("2025-06-01");
 
-    await updateIncome.execute({
-      id: stored.data.id.value,
+    await service.execute({
+      id: income.data.id.value,
       name: "Updated Name",
       date: newDate,
       tags: [{ id: Id.generate().value, name: "salary" }],
       userId,
     });
 
-    const updated = incomeRepo.all()[0];
+    const [updated] = incomeRepo.update.mock.calls[0];
+    expect(updated.data.id.value).toBe(income.data.id.value);
     expect(updated.data.name.value).toBe("Updated Name");
     expect(updated.data.createdAt.value).toEqual(newDate);
-    expect(updated.data.tags.length).toBe(1);
-    expect(updated.data.tags[0].data.name.value).toBe("salary");
+    expect(updated.data.tags.map((t) => t.data.name.value)).toEqual(["salary"]);
   });
 
-  it("does not change amount", async () => {
-    const stored = incomeRepo.all()[0];
+  it("keeps the amount unchanged", async () => {
+    const { income, incomeRepo, service } = setup();
 
-    await updateIncome.execute({
-      id: stored.data.id.value,
+    await service.execute({
+      id: income.data.id.value,
       name: "Updated",
       date: new Date(),
       tags: [],
       userId,
     });
 
-    const updated = incomeRepo.all()[0];
+    const [updated] = incomeRepo.update.mock.calls[0];
     expect(updated.data.amount.value).toBe(300);
   });
 
-  it("throws when income not found", async () => {
+  it("commits the unit of work", async () => {
+    const { income, uow, service } = setup();
+
+    await service.execute({
+      id: income.data.id.value,
+      name: "Updated",
+      date: new Date(),
+      tags: [],
+      userId,
+    });
+
+    expect(uow.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws without writing when the income is not found", async () => {
+    const { incomeRepo, uow, service } = setup();
+    incomeRepo.findOne.mockResolvedValue(null);
+
     await expect(
-      updateIncome.execute({
+      service.execute({
         id: Id.generate().value,
         name: "Ghost",
         date: new Date(),
@@ -78,20 +84,7 @@ describe("update income", () => {
         userId,
       }),
     ).rejects.toThrow("Income not found");
-  });
-
-  it("commits unit of work", async () => {
-    const stored = incomeRepo.all()[0];
-    const commitSpy = vi.spyOn(uow, "commit");
-
-    await updateIncome.execute({
-      id: stored.data.id.value,
-      name: "Updated",
-      date: new Date(),
-      tags: [],
-      userId,
-    });
-
-    expect(commitSpy).toHaveBeenCalledTimes(1);
+    expect(incomeRepo.update).not.toHaveBeenCalled();
+    expect(uow.commit).not.toHaveBeenCalled();
   });
 });
