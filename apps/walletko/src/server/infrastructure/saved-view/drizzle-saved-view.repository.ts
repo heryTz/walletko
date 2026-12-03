@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { SavedView } from "src/server/domain/saved-view/saved-view";
 import type { SavedViewRepository } from "src/server/domain/saved-view/saved-view.repository";
+import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
 import type { DrizzleDb } from "src/server/infrastructure/db/client";
 import { savedViews } from "src/server/infrastructure/db/schema";
+import type { DrizzleTx } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 
 function rowToEntity(row: typeof savedViews.$inferSelect): SavedView {
   return new SavedView({
@@ -21,32 +23,37 @@ function rowToEntity(row: typeof savedViews.$inferSelect): SavedView {
 }
 
 export class DrizzleSavedViewRepository implements SavedViewRepository {
-  constructor(private db: DrizzleDb) {}
+  constructor(
+    private db: DrizzleDb,
+    private uow: UnitOfWork<DrizzleTx>,
+  ) {}
 
   async save(view: SavedView): Promise<void> {
     const d = view.data;
-    await this.db
-      .insert(savedViews)
-      .values({
-        id: d.id.value,
-        userId: d.userId.value,
-        name: d.name.value,
-        description: d.description,
-        nameFilter: d.nameFilter,
-        tagIds: d.tagIds,
-        createdAt: d.createdAt.value,
-        updatedAt: d.updatedAt?.value ?? null,
-      })
-      .onConflictDoUpdate({
-        target: savedViews.id,
-        set: {
+    this.uow.register(async (tx) => {
+      await tx
+        .insert(savedViews)
+        .values({
+          id: d.id.value,
+          userId: d.userId.value,
           name: d.name.value,
           description: d.description,
           nameFilter: d.nameFilter,
           tagIds: d.tagIds,
+          createdAt: d.createdAt.value,
           updatedAt: d.updatedAt?.value ?? null,
-        },
-      });
+        })
+        .onConflictDoUpdate({
+          target: savedViews.id,
+          set: {
+            name: d.name.value,
+            description: d.description,
+            nameFilter: d.nameFilter,
+            tagIds: d.tagIds,
+            updatedAt: d.updatedAt?.value ?? null,
+          },
+        });
+    });
   }
 
   async findById(id: Id, userId: Id): Promise<SavedView | null> {
@@ -73,10 +80,12 @@ export class DrizzleSavedViewRepository implements SavedViewRepository {
   }
 
   async remove(id: Id, userId: Id): Promise<void> {
-    await this.db
-      .delete(savedViews)
-      .where(
-        and(eq(savedViews.id, id.value), eq(savedViews.userId, userId.value)),
-      );
+    this.uow.register(async (tx) => {
+      await tx
+        .delete(savedViews)
+        .where(
+          and(eq(savedViews.id, id.value), eq(savedViews.userId, userId.value)),
+        );
+    });
   }
 }

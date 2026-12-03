@@ -81,9 +81,10 @@ export const createViewFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(saveViewSchema)
   .handler(async ({ context, data }) => {
+    const uow = new DrizzleUnitOfWork(db);
     const service = new CreateViewService({
-      viewRepo: new DrizzleSavedViewRepository(db),
-      uow: new DrizzleUnitOfWork(db),
+      viewRepo: new DrizzleSavedViewRepository(db, uow),
+      uow,
     });
     try {
       await service.execute({
@@ -106,9 +107,10 @@ export const updateViewFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(updateViewSchema)
   .handler(async ({ context, data }) => {
+    const uow = new DrizzleUnitOfWork(db);
     const service = new UpdateViewService({
-      viewRepo: new DrizzleSavedViewRepository(db),
-      uow: new DrizzleUnitOfWork(db),
+      viewRepo: new DrizzleSavedViewRepository(db, uow),
+      uow,
     });
     try {
       await service.execute({
@@ -130,9 +132,10 @@ export const deleteViewFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(viewIdSchema)
   .handler(async ({ context, data }) => {
+    const uow = new DrizzleUnitOfWork(db);
     const service = new DeleteViewService({
-      viewRepo: new DrizzleSavedViewRepository(db),
-      uow: new DrizzleUnitOfWork(db),
+      viewRepo: new DrizzleSavedViewRepository(db, uow),
+      uow,
     });
     await service.execute({ viewId: data.id, userId: context.session.user.id });
   });
