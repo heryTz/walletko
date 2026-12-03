@@ -21,10 +21,7 @@ export const savedViews = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("saved_views_name_user_id_unique").on(t.name, t.userId),

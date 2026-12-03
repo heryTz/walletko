@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { makeSavedView } from "src/server/domain/saved-view/saved-view.factory";
+import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
 import { DrizzleSavedViewRepository } from "src/server/infrastructure/saved-view/drizzle-saved-view.repository";
@@ -79,6 +80,35 @@ describe("DrizzleSavedViewRepository", () => {
     expect(found?.data.description).toBe("Updated");
     expect(found?.data.nameFilter).toBe("new");
     expect(found?.data.tagIds).toEqual([tagId]);
+  });
+
+  it("keeps updatedAt null for a view that was never updated", async () => {
+    const userId = Id.generate().value;
+    const view = makeSavedView({ userId });
+
+    await repo.save(view);
+
+    const found = await repo.findById(view.data.id, new Id(userId));
+    expect(found?.data.updatedAt).toBeNull();
+  });
+
+  it("writes the view's own updatedAt when saving an existing view", async () => {
+    const userId = Id.generate().value;
+    const view = makeSavedView({ userId });
+    await repo.save(view);
+
+    await repo.save(
+      makeSavedView({
+        id: view.data.id.value,
+        userId,
+        updatedAt: new Datetime("2026-03-01T10:00:00Z"),
+      }),
+    );
+
+    const found = await repo.findById(view.data.id, new Id(userId));
+    expect(found?.data.updatedAt?.value).toEqual(
+      new Date("2026-03-01T10:00:00Z"),
+    );
   });
 
   it("does not find another user's view by id", async () => {
