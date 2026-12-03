@@ -35,6 +35,7 @@ export class DrizzleSavedViewRepository implements SavedViewRepository {
         nameFilter: d.nameFilter,
         tagIds: d.tagIds,
         createdAt: d.createdAt.value,
+        updatedAt: d.updatedAt?.value ?? null,
       })
       .onConflictDoUpdate({
         target: savedViews.id,
@@ -43,6 +44,7 @@ export class DrizzleSavedViewRepository implements SavedViewRepository {
           description: d.description,
           nameFilter: d.nameFilter,
           tagIds: d.tagIds,
+          updatedAt: d.updatedAt?.value ?? null,
         },
       });
   }
