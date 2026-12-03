@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import {
   ArrowDownLeft,
@@ -16,21 +16,21 @@ import { CancelExpenseDialog } from "src/features/transactions/components/cancel
 import { CancelIncomeDialog } from "src/features/transactions/components/cancel-income-dialog";
 import { EditExpenseDialog } from "src/features/transactions/components/edit-expense-dialog";
 import { EditIncomeDialog } from "src/features/transactions/components/edit-income-dialog";
-import { TransactionRow } from "src/features/transactions/components/transaction-row";
+import { QueryBoundary } from "src/features/transactions/components/query-boundary";
+import { TransactionsList } from "src/features/transactions/components/transactions-list";
+import { TransactionsListSkeleton } from "src/features/transactions/components/transactions-list-skeleton";
 import { transactionsQuery } from "src/features/transactions/queries";
 import { useDebouncedValue } from "src/shared/hooks/use-debounced-value";
 import { PageContent, PageHeader } from "src/shared/layout/page";
 import { cn } from "src/shared/lib/utils";
 import { Badge } from "src/shared/ui/badge";
 import { Button } from "src/shared/ui/button";
-import { DataList, DataListHead } from "src/shared/ui/data-list";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "src/shared/ui/dropdown-menu";
-import { EmptyState } from "src/shared/ui/empty-state";
 import { FilterChip } from "src/shared/ui/filter-chip";
 import {
   InputGroup,
@@ -39,7 +39,7 @@ import {
   InputGroupInput,
 } from "src/shared/ui/input-group";
 import { PageActions } from "src/shared/ui/page-actions";
-import { Pagination } from "src/shared/ui/pagination";
+import { Skeleton } from "src/shared/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "src/shared/ui/toggle-group";
 
 const routeApi = getRouteApi("/_authenticated/transactions");
@@ -70,17 +70,14 @@ export function TransactionsPage() {
 
   const { types, name: nameQuery, tagIds: selectedTagIds, page } = search;
 
-  const { data: transactionsResult } = useSuspenseQuery(
-    transactionsQuery({
-      types,
-      name: nameQuery,
-      tagIds: selectedTagIds,
-      page,
-    }),
-  );
+  const filters = {
+    types,
+    name: nameQuery,
+    tagIds: selectedTagIds,
+    page,
+  };
+  const { data: transactionsResult } = useQuery(transactionsQuery(filters));
   const { data: tagSuggestions } = useSuspenseQuery(tagsQuery);
-
-  const { items, total, totalPages } = transactionsResult;
 
   const [nameInput, setNameInput] = useState(nameQuery);
   const debouncedName = useDebouncedValue(nameInput, 300);
@@ -288,70 +285,39 @@ export function TransactionsPage() {
             Clear all
           </Button>
         )}
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-          {total} {total === 1 ? "entry" : "entries"}
-        </span>
+        {transactionsResult ? (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            {transactionsResult.total}{" "}
+            {transactionsResult.total === 1 ? "entry" : "entries"}
+          </span>
+        ) : (
+          <Skeleton className="ml-auto h-4 w-16" />
+        )}
       </div>
 
-      {/* Transaction list */}
-      {items.length === 0 &&
-        (hasActiveFilters ? (
-          <EmptyState>
-            <div className="flex flex-col items-center gap-3">
-              <span>No transactions match your filters.</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={clearAllFilters}
-                className="cursor-pointer"
-              >
-                Clear filters
-              </Button>
-            </div>
-          </EmptyState>
-        ) : (
-          <EmptyState>No transactions yet. Use Add to get started.</EmptyState>
-        ))}
-
-      {items.length > 0 && (
-        <DataList
-          header={
-            <>
-              <div className="size-8 shrink-0" />
-              <DataListHead className="flex-1">Description</DataListHead>
-              <DataListHead className="w-16 text-right">Date</DataListHead>
-              <DataListHead className="w-24 text-right">Amount</DataListHead>
-              <div className="size-8 shrink-0" />
-            </>
+      <QueryBoundary
+        key={JSON.stringify(filters)}
+        fallback={<TransactionsListSkeleton />}
+      >
+        <TransactionsList
+          filters={filters}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearAllFilters}
+          onPageChange={(next) =>
+            navigate({ search: (prev) => ({ ...prev, page: next }) })
           }
-        >
-          {items.map((tx) => (
-            <TransactionRow
-              key={tx.id}
-              tx={tx}
-              nameQuery={nameQuery}
-              onEdit={(id) => {
-                if (tx.type === "income") setEditIncomeId(id);
-                else if (tx.type === "expense") setEditExpenseId(id);
-              }}
-              onDelete={(id) => {
-                if (tx.type === "income")
-                  setCancelIncome({ id, name: tx.name });
-                else if (tx.type === "expense")
-                  setCancelExpense({ id, name: tx.name });
-              }}
-            />
-          ))}
-        </DataList>
-      )}
-
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        onPageChange={(next) =>
-          navigate({ search: (prev) => ({ ...prev, page: next }) })
-        }
-      />
+          onEdit={(tx) => {
+            if (tx.type === "income") setEditIncomeId(tx.id);
+            else if (tx.type === "expense") setEditExpenseId(tx.id);
+          }}
+          onCancel={(tx) => {
+            if (tx.type === "income")
+              setCancelIncome({ id: tx.id, name: tx.name });
+            else if (tx.type === "expense")
+              setCancelExpense({ id: tx.id, name: tx.name });
+          }}
+        />
+      </QueryBoundary>
 
       <AddIncomeDialog open={addIncomeOpen} onOpenChange={setAddIncomeOpen} />
       <EditIncomeDialog
