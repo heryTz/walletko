@@ -31,13 +31,14 @@ export const receiveIncomeFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
 
+    const uow = new DrizzleUnitOfWork(db);
+
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(db),
+      new DrizzleTagRepository(db, uow),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork(db);
     const result = await new ReceiveIncomeService({
       incomeRepo: new DrizzleIncomeRepository(db, uow),
       potRepo: new DrizzlePotRepository(db, uow),
@@ -91,13 +92,14 @@ export const updateIncomeFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
 
+    const uow = new DrizzleUnitOfWork(db);
+
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(db),
+      new DrizzleTagRepository(db, uow),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork(db);
     await new UpdateIncomeService({
       incomeRepo: new DrizzleIncomeRepository(db, uow),
       uow,

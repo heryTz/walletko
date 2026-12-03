@@ -1,22 +1,22 @@
 import { createId } from "@paralleldrive/cuid2";
+import type { SavedView } from "src/server/domain/saved-view/saved-view";
 import { makeSavedView } from "src/server/domain/saved-view/saved-view.factory";
 import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
 import { DrizzleSavedViewRepository } from "src/server/infrastructure/saved-view/drizzle-saved-view.repository";
+import { DrizzleUnitOfWork } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 import { createTestDb, type TestDb } from "tests/helpers/db";
 import { truncateAll } from "tests/helpers/truncate";
 
 describe("DrizzleSavedViewRepository", () => {
   let db: TestDb;
   let cleanup: () => Promise<void>;
-  let repo: DrizzleSavedViewRepository;
 
   beforeAll(async () => {
     ({ db, cleanup } = await createTestDb(
       `test_saved_view_repo_${createId()}`,
     ));
-    repo = new DrizzleSavedViewRepository(db);
   });
 
   afterAll(async () => {
@@ -27,7 +27,17 @@ describe("DrizzleSavedViewRepository", () => {
     await truncateAll(db);
   });
 
-  it("finds a saved view by id with all its fields", async () => {
+  const makeRepo = () => {
+    const uow = new DrizzleUnitOfWork(db);
+    const repo = new DrizzleSavedViewRepository(db, uow);
+    const saveAll = async (...views: SavedView[]) => {
+      for (const view of views) await repo.save(view);
+      await uow.commit();
+    };
+    return { uow, repo, saveAll };
+  };
+
+  it("persists a saved view with all its fields once the unit of work commits", async () => {
     const userId = Id.generate().value;
     const tagId = Id.generate().value;
     const view = makeSavedView({
@@ -37,8 +47,11 @@ describe("DrizzleSavedViewRepository", () => {
       tagIds: [tagId],
       userId,
     });
+    const { uow, repo } = makeRepo();
 
     await repo.save(view);
+    expect(await repo.findById(view.data.id, new Id(userId))).toBeNull();
+    await uow.commit();
 
     const found = await repo.findById(view.data.id, new Id(userId));
     expect(found?.data.id.value).toBe(view.data.id.value);
@@ -52,8 +65,9 @@ describe("DrizzleSavedViewRepository", () => {
   it("keeps empty optional fields as null and no tags", async () => {
     const userId = Id.generate().value;
     const view = makeSavedView({ userId });
+    const { repo, saveAll } = makeRepo();
 
-    await repo.save(view);
+    await saveAll(view);
 
     const found = await repo.findById(view.data.id, new Id(userId));
     expect(found?.data.description).toBeNull();
@@ -64,7 +78,8 @@ describe("DrizzleSavedViewRepository", () => {
   it("updates the fields when saving an existing view", async () => {
     const userId = Id.generate().value;
     const view = makeSavedView({ name: "Old", nameFilter: "old", userId });
-    await repo.save(view);
+    const { repo, saveAll } = makeRepo();
+    await saveAll(view);
     const tagId = Id.generate().value;
 
     view.update({
@@ -73,7 +88,7 @@ describe("DrizzleSavedViewRepository", () => {
       nameFilter: "new",
       tagIds: [tagId],
     });
-    await repo.save(view);
+    await saveAll(view);
 
     const found = await repo.findById(view.data.id, new Id(userId));
     expect(found?.data.name.value).toBe("New");
@@ -85,8 +100,9 @@ describe("DrizzleSavedViewRepository", () => {
   it("keeps updatedAt null for a view that was never updated", async () => {
     const userId = Id.generate().value;
     const view = makeSavedView({ userId });
+    const { repo, saveAll } = makeRepo();
 
-    await repo.save(view);
+    await saveAll(view);
 
     const found = await repo.findById(view.data.id, new Id(userId));
     expect(found?.data.updatedAt).toBeNull();
@@ -95,9 +111,10 @@ describe("DrizzleSavedViewRepository", () => {
   it("writes the view's own updatedAt when saving an existing view", async () => {
     const userId = Id.generate().value;
     const view = makeSavedView({ userId });
-    await repo.save(view);
+    const { repo, saveAll } = makeRepo();
+    await saveAll(view);
 
-    await repo.save(
+    await saveAll(
       makeSavedView({
         id: view.data.id.value,
         userId,
@@ -113,7 +130,8 @@ describe("DrizzleSavedViewRepository", () => {
 
   it("does not find another user's view by id", async () => {
     const view = makeSavedView({ userId: Id.generate().value });
-    await repo.save(view);
+    const { repo, saveAll } = makeRepo();
+    await saveAll(view);
 
     const found = await repo.findById(view.data.id, Id.generate());
 
@@ -123,7 +141,8 @@ describe("DrizzleSavedViewRepository", () => {
   describe("existsByName", () => {
     it("is true when the user owns a view with that name", async () => {
       const userId = Id.generate().value;
-      await repo.save(makeSavedView({ name: "YouTube", userId }));
+      const { repo, saveAll } = makeRepo();
+      await saveAll(makeSavedView({ name: "YouTube", userId }));
 
       const exists = await repo.existsByName(
         new Name("YouTube"),
@@ -134,7 +153,8 @@ describe("DrizzleSavedViewRepository", () => {
     });
 
     it("is false when only another user owns a view with that name", async () => {
-      await repo.save(
+      const { repo, saveAll } = makeRepo();
+      await saveAll(
         makeSavedView({ name: "YouTube", userId: Id.generate().value }),
       );
 
@@ -148,12 +168,15 @@ describe("DrizzleSavedViewRepository", () => {
   });
 
   describe("remove", () => {
-    it("deletes the user's view", async () => {
+    it("deletes the user's view once the unit of work commits", async () => {
       const userId = Id.generate().value;
       const view = makeSavedView({ userId });
-      await repo.save(view);
+      const { uow, repo, saveAll } = makeRepo();
+      await saveAll(view);
 
       await repo.remove(view.data.id, new Id(userId));
+      expect(await repo.findById(view.data.id, new Id(userId))).not.toBeNull();
+      await uow.commit();
 
       expect(await repo.findById(view.data.id, new Id(userId))).toBeNull();
     });
@@ -161,9 +184,11 @@ describe("DrizzleSavedViewRepository", () => {
     it("leaves another user's view in place", async () => {
       const userId = Id.generate().value;
       const view = makeSavedView({ userId });
-      await repo.save(view);
+      const { uow, repo, saveAll } = makeRepo();
+      await saveAll(view);
 
       await repo.remove(view.data.id, Id.generate());
+      await uow.commit();
 
       expect(await repo.findById(view.data.id, new Id(userId))).not.toBeNull();
     });

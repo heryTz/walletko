@@ -1,7 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
+import type { Tag } from "src/server/domain/tag/tag";
 import { makeTag } from "src/server/domain/tag/tag.factory";
+import { DrizzleUnitOfWork } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 import { DrizzleTagRepository } from "src/server/infrastructure/tag/drizzle-tag.repository";
 import { createTestDb, type TestDb } from "tests/helpers/db";
 import { truncateAll } from "tests/helpers/truncate";
@@ -9,11 +11,9 @@ import { truncateAll } from "tests/helpers/truncate";
 describe("DrizzleTagRepository", () => {
   let db: TestDb;
   let cleanup: () => Promise<void>;
-  let repo: DrizzleTagRepository;
 
   beforeAll(async () => {
     ({ db, cleanup } = await createTestDb(`test_tag_repo_${createId()}`));
-    repo = new DrizzleTagRepository(db);
   });
 
   afterAll(async () => {
@@ -24,11 +24,24 @@ describe("DrizzleTagRepository", () => {
     await truncateAll(db);
   });
 
-  it("finds a saved tag by id", async () => {
+  const makeRepo = () => {
+    const uow = new DrizzleUnitOfWork(db);
+    const repo = new DrizzleTagRepository(db, uow);
+    const saveAll = async (...tags: Tag[]) => {
+      for (const tag of tags) await repo.save(tag);
+      await uow.commit();
+    };
+    return { uow, repo, saveAll };
+  };
+
+  it("persists a saved tag once the unit of work commits", async () => {
     const userId = Id.generate().value;
     const tag = makeTag({ name: "groceries", userId });
+    const { uow, repo } = makeRepo();
 
     await repo.save(tag);
+    expect(await repo.findById(tag.data.id, new Id(userId))).toBeNull();
+    await uow.commit();
 
     const found = await repo.findById(tag.data.id, new Id(userId));
     expect(found?.data.id.value).toBe(tag.data.id.value);
@@ -39,10 +52,11 @@ describe("DrizzleTagRepository", () => {
   it("updates the name when saving an existing tag", async () => {
     const userId = Id.generate().value;
     const tag = makeTag({ name: "groceries", userId });
-    await repo.save(tag);
+    const { repo, saveAll } = makeRepo();
+    await saveAll(tag);
 
     tag.rename(new Name("food"));
-    await repo.save(tag);
+    await saveAll(tag);
 
     const found = await repo.findById(tag.data.id, new Id(userId));
     expect(found?.data.name.value).toBe("food");
@@ -50,7 +64,8 @@ describe("DrizzleTagRepository", () => {
 
   it("does not find another user's tag by id", async () => {
     const tag = makeTag({ userId: Id.generate().value });
-    await repo.save(tag);
+    const { repo, saveAll } = makeRepo();
+    await saveAll(tag);
 
     const found = await repo.findById(tag.data.id, Id.generate());
 
@@ -59,9 +74,12 @@ describe("DrizzleTagRepository", () => {
 
   it("lists only the user's tags", async () => {
     const userId = Id.generate().value;
-    await repo.save(makeTag({ name: "groceries", userId }));
-    await repo.save(makeTag({ name: "rent", userId }));
-    await repo.save(makeTag({ name: "other", userId: Id.generate().value }));
+    const { repo, saveAll } = makeRepo();
+    await saveAll(
+      makeTag({ name: "groceries", userId }),
+      makeTag({ name: "rent", userId }),
+      makeTag({ name: "other", userId: Id.generate().value }),
+    );
 
     const found = await repo.findAll(new Id(userId));
 
@@ -74,7 +92,8 @@ describe("DrizzleTagRepository", () => {
   describe("existsByName", () => {
     it("is true when the user owns a tag with that name", async () => {
       const userId = Id.generate().value;
-      await repo.save(makeTag({ name: "groceries", userId }));
+      const { repo, saveAll } = makeRepo();
+      await saveAll(makeTag({ name: "groceries", userId }));
 
       const exists = await repo.existsByName(
         new Name("groceries"),
@@ -85,7 +104,8 @@ describe("DrizzleTagRepository", () => {
     });
 
     it("is false when only another user owns a tag with that name", async () => {
-      await repo.save(
+      const { repo, saveAll } = makeRepo();
+      await saveAll(
         makeTag({ name: "groceries", userId: Id.generate().value }),
       );
 
@@ -99,12 +119,15 @@ describe("DrizzleTagRepository", () => {
   });
 
   describe("remove", () => {
-    it("deletes the user's tag", async () => {
+    it("deletes the user's tag once the unit of work commits", async () => {
       const userId = Id.generate().value;
       const tag = makeTag({ userId });
-      await repo.save(tag);
+      const { uow, repo, saveAll } = makeRepo();
+      await saveAll(tag);
 
       await repo.remove(tag.data.id, new Id(userId));
+      expect(await repo.findById(tag.data.id, new Id(userId))).not.toBeNull();
+      await uow.commit();
 
       expect(await repo.findById(tag.data.id, new Id(userId))).toBeNull();
     });
@@ -112,9 +135,11 @@ describe("DrizzleTagRepository", () => {
     it("leaves another user's tag in place", async () => {
       const userId = Id.generate().value;
       const tag = makeTag({ userId });
-      await repo.save(tag);
+      const { uow, repo, saveAll } = makeRepo();
+      await saveAll(tag);
 
       await repo.remove(tag.data.id, Id.generate());
+      await uow.commit();
 
       expect(await repo.findById(tag.data.id, new Id(userId))).not.toBeNull();
     });

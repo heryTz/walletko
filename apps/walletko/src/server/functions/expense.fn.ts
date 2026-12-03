@@ -35,13 +35,14 @@ export const payExpenseFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
 
+    const uow = new DrizzleUnitOfWork(db);
+
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(db),
+      new DrizzleTagRepository(db, uow),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork(db);
     const result = await new PayExpenseService({
       expenseRepo: new DrizzleExpenseRepository(db, uow),
       potRepo: new DrizzlePotRepository(db, uow),
@@ -97,13 +98,14 @@ export const updateExpenseFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = context.session.user.id;
 
+    const uow = new DrizzleUnitOfWork(db);
+
     const resolvedTags = await resolveOwnedTags(
-      new DrizzleTagRepository(db),
+      new DrizzleTagRepository(db, uow),
       new Id(userId),
       data.tags,
     );
 
-    const uow = new DrizzleUnitOfWork(db);
     await new UpdateExpenseService({
       expenseRepo: new DrizzleExpenseRepository(db, uow),
       uow,
