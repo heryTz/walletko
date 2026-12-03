@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Income } from "src/server/domain/income/income";
 import type { IncomeRepository } from "src/server/domain/income/income.repository";
 import { PotAllocation } from "src/server/domain/income/pot-allocation";
@@ -82,9 +82,20 @@ export class DrizzleIncomeRepository implements IncomeRepository {
           ),
         );
 
-      await tx
-        .delete(transactionTags)
-        .where(eq(transactionTags.transactionId, d.id.value));
+      await tx.delete(transactionTags).where(
+        inArray(
+          transactionTags.transactionId,
+          tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(
+              and(
+                eq(transactions.id, d.id.value),
+                eq(transactions.userId, d.userId.value),
+              ),
+            ),
+        ),
+      );
 
       if (d.tags.length > 0) {
         await tx
