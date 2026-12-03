@@ -13,6 +13,7 @@ export const tagKeys = {
 export const tagsQuery = queryOptions({
   queryKey: tagKeys.list(),
   queryFn: () => listTagsFn(),
+  staleTime: Number.POSITIVE_INFINITY,
 });
 
 export const tagsPagedQuery = (page: number, pageSize: number) =>

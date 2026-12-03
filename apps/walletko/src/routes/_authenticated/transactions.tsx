@@ -15,17 +15,8 @@ export const Route = createFileRoute("/_authenticated/transactions")({
   validateSearch: (search) => transactionsSearchSchema.parse(search),
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => {
-    await Promise.all([
-      context.queryClient.ensureQueryData(
-        transactionsQuery({
-          types: deps.types,
-          name: deps.name,
-          tagIds: deps.tagIds,
-          page: deps.page,
-        }),
-      ),
-      context.queryClient.ensureQueryData(tagsQuery),
-    ]);
+    void context.queryClient.prefetchQuery(transactionsQuery(deps));
+    await context.queryClient.ensureQueryData(tagsQuery);
   },
   component: TransactionsPage,
 });

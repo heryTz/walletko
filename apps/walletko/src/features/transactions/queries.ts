@@ -18,7 +18,7 @@ import {
 
 type TransactionTypeValue = TransactionDTO["type"];
 
-type TransactionFilters = {
+export type TransactionFilters = {
   types: string[];
   name: string;
   tagIds: string[];
