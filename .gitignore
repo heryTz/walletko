@@ -31,3 +31,6 @@ yarn-error.log*
 .out
 
 .playwright-mcp
+
+# Docker compose
+compose.env
