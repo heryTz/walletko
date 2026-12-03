@@ -10,7 +10,9 @@
     "format": "turbo format",
     "check": "turbo check",
     "test": "turbo test",
-    "prepare": "husky"
+    "prepare": "husky",
+    "services:up": "docker compose --env-file compose.env up -d",
+    "services:down": "docker compose --env-file compose.env down"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
