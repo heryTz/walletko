@@ -140,6 +140,26 @@ describe("DrizzleExpenseRepository", () => {
       const found = await repo.findOne(expense.data.id, new Id(userId));
       expect(found?.data.tags).toEqual([]);
     });
+
+    it("leaves another user's expense tags untouched", async () => {
+      const userId = Id.generate().value;
+      const { expense } = await saveExpense(userId);
+      const attackerId = Id.generate();
+      const forged = makeExpense({
+        id: expense.data.id,
+        userId: attackerId,
+        tags: [makeTag({ name: "hijacked", userId: attackerId.value })],
+      });
+      const { uow, repo } = makeRepo();
+
+      await repo.update(forged);
+      await uow.commit();
+
+      const found = await repo.findOne(expense.data.id, new Id(userId));
+      expect(found?.data.tags.map((t) => t.data.name.value)).toEqual([
+        "transport",
+      ]);
+    });
   });
 
   describe("markCanceled", () => {
