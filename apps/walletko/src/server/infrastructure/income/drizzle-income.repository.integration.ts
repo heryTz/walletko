@@ -145,6 +145,24 @@ describe("DrizzleIncomeRepository", () => {
       const found = await repo.findOne(income.data.id, new Id(userId));
       expect(found?.data.name.value).toBe("Salary");
     });
+
+    it("leaves another user's income tags untouched", async () => {
+      const userId = Id.generate().value;
+      const { income } = await savedIncome(userId);
+      const attackerId = Id.generate();
+      const forged = makeIncome({
+        id: income.data.id,
+        userId: attackerId,
+        tags: [makeTag({ name: "hijacked", userId: attackerId.value })],
+      });
+      const { uow, repo } = makeRepo();
+
+      await repo.update(forged);
+      await uow.commit();
+
+      const found = await repo.findOne(income.data.id, new Id(userId));
+      expect(found?.data.tags.map((t) => t.data.name.value)).toEqual(["work"]);
+    });
   });
 
   describe("delete", () => {
