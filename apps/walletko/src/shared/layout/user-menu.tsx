@@ -1,9 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Info, LogOut, MoreVerticalIcon, Settings } from "lucide-react";
 import { useAuthenticatedUser } from "src/shared/hooks/use-authenticated-user";
 import { getInitials } from "src/shared/layout/get-initials";
 import { authClient } from "src/shared/lib/auth-client";
 import { cn } from "src/shared/lib/utils";
+import { sessionKeys } from "src/shared/queries/session";
 import { Avatar, AvatarFallback } from "src/shared/ui/avatar";
 import {
   DropdownMenu,
@@ -16,9 +18,11 @@ import {
 export function UserMenu({ collapsed }: { collapsed: boolean }) {
   const user = useAuthenticatedUser();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const handleLogout = async () => {
     await authClient.signOut();
+    queryClient.removeQueries({ queryKey: sessionKeys.all });
     await navigate({ to: "/login" });
   };
 

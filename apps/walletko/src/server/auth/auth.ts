@@ -24,6 +24,12 @@ export const auth = betterAuth({
       generateId: () => createId(),
     },
   },
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60,
+    },
+  },
   rateLimit: {
     // Enabled in every environment (better-auth only enables it in production by
     // default). Default storage is in-memory, which is per-instance — for a
