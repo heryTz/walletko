@@ -42,6 +42,7 @@ Object.defineProperty(window, "matchMedia", {
 });
 
 window.scrollTo = () => {};
+Element.prototype.scrollIntoView ??= () => {};
 
 globalThis.ResizeObserver ??= class {
   observe() {}
