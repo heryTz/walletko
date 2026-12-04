@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -6,6 +7,7 @@ import { useAppForm } from "src/shared/form/form-setup";
 import { useAuthenticatedUser } from "src/shared/hooks/use-authenticated-user";
 import { PageContent, PageHeader } from "src/shared/layout/page";
 import { cn } from "src/shared/lib/utils";
+import { sessionKeys } from "src/shared/queries/session";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
 import { Card, CardContent } from "src/shared/ui/card";
 import { z } from "zod";
@@ -21,6 +23,7 @@ const updateNameSchema = z.object({
 function SettingsPage() {
   const user = useAuthenticatedUser();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [showSaved, setShowSaved] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -38,6 +41,7 @@ function SettingsPage() {
       try {
         await updateUserNameFn({ data: value });
         setShowSaved(true);
+        await queryClient.refetchQueries({ queryKey: sessionKeys.all });
         router.invalidate();
       } catch {
         setServerError("Failed to save. Please try again.");

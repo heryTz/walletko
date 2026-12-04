@@ -1,6 +1,11 @@
-import { createFileRoute, Outlet, useRouter } from "@tanstack/react-router";
-import { ensureSession } from "src/server/functions/session.fn";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useRouter,
+} from "@tanstack/react-router";
 import { AppLayout } from "src/shared/layout/app-layout";
+import { sessionKeys, sessionQuery } from "src/shared/queries/session";
 import { ErrorState } from "src/shared/ui/error-state";
 
 function AuthenticatedError({ reset }: { reset: () => void }) {
@@ -24,7 +29,17 @@ function AuthenticatedError({ reset }: { reset: () => void }) {
 }
 
 export const Route = createFileRoute("/_authenticated")({
-  beforeLoad: () => ensureSession(),
+  beforeLoad: async ({ context: { queryClient } }) => {
+    const session = await queryClient.ensureQueryData({
+      ...sessionQuery,
+      revalidateIfStale: true,
+    });
+    if (!session) {
+      queryClient.removeQueries({ queryKey: sessionKeys.all });
+      throw redirect({ to: "/login" });
+    }
+    return session;
+  },
   errorComponent: ({ reset }) => <AuthenticatedError reset={reset} />,
   component: () => (
     <AppLayout>

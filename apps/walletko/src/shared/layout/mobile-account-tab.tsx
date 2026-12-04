@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Info, LogOut, Settings } from "lucide-react";
 import { useState } from "react";
@@ -12,6 +13,7 @@ import { SheetRowLink } from "src/shared/layout/sheet-row-link";
 import { ThemeSwitcher } from "src/shared/layout/theme-switcher";
 import { authClient } from "src/shared/lib/auth-client";
 import { cn } from "src/shared/lib/utils";
+import { sessionKeys } from "src/shared/queries/session";
 import { Avatar, AvatarFallback } from "src/shared/ui/avatar";
 import {
   Sheet,
@@ -25,6 +27,7 @@ export function MobileAccountTab() {
   const [open, setOpen] = useState(false);
   const user = useAuthenticatedUser();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { pathname } = useLocation();
 
   const active =
@@ -37,6 +40,7 @@ export function MobileAccountTab() {
   const handleLogout = async () => {
     setOpen(false);
     await authClient.signOut();
+    queryClient.removeQueries({ queryKey: sessionKeys.all });
     await navigate({ to: "/login" });
   };
 

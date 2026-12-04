@@ -8,9 +8,9 @@ import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { routeTree } from "src/routeTree.gen";
 import { getAppMetaFn } from "src/server/functions/app-meta.fn";
-import { ensureSession } from "src/server/functions/session.fn";
+import { getSession } from "src/server/functions/session.fn";
 
-type Session = Awaited<ReturnType<typeof ensureSession>>;
+type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
 export const makeSession = (user: Partial<Session["user"]> = {}): Session =>
   ({
@@ -38,13 +38,13 @@ export const makeSession = (user: Partial<Session["user"]> = {}): Session =>
 
 export const renderRoute = async (
   url: string,
-  { session = makeSession() }: { session?: Session } = {},
+  { session = makeSession() }: { session?: Session | null } = {},
 ) => {
   vi.mocked(getAppMetaFn).mockResolvedValue({
     version: "test",
     releaseDate: null,
   });
-  vi.mocked(ensureSession).mockResolvedValue(session);
+  vi.mocked(getSession).mockResolvedValue(session);
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
