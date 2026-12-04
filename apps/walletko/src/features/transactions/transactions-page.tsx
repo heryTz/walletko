@@ -1,13 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronDown,
-  PlusIcon,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, PlusIcon, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { tagsQuery } from "src/features/tags/queries";
 import { AddExpenseDialog } from "src/features/transactions/components/add-expense-dialog";
@@ -16,21 +9,14 @@ import { CancelExpenseDialog } from "src/features/transactions/components/cancel
 import { CancelIncomeDialog } from "src/features/transactions/components/cancel-income-dialog";
 import { EditExpenseDialog } from "src/features/transactions/components/edit-expense-dialog";
 import { EditIncomeDialog } from "src/features/transactions/components/edit-income-dialog";
+import { FacetedFilter } from "src/features/transactions/components/faceted-filter";
 import { QueryBoundary } from "src/features/transactions/components/query-boundary";
 import { TransactionsList } from "src/features/transactions/components/transactions-list";
 import { TransactionsListSkeleton } from "src/features/transactions/components/transactions-list-skeleton";
 import { transactionsQuery } from "src/features/transactions/queries";
 import { useDebouncedValue } from "src/shared/hooks/use-debounced-value";
 import { PageContent, PageHeader } from "src/shared/layout/page";
-import { cn } from "src/shared/lib/utils";
-import { Badge } from "src/shared/ui/badge";
 import { Button } from "src/shared/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "src/shared/ui/dropdown-menu";
 import { FilterChip } from "src/shared/ui/filter-chip";
 import {
   InputGroup,
@@ -40,7 +26,6 @@ import {
 } from "src/shared/ui/input-group";
 import { PageActions } from "src/shared/ui/page-actions";
 import { Skeleton } from "src/shared/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "src/shared/ui/toggle-group";
 
 const routeApi = getRouteApi("/_authenticated/transactions");
 
@@ -50,6 +35,11 @@ const TYPE_LABELS: Record<string, string> = {
   canceled_income: "Cancelled",
   income_cancellation: "Cancellations",
 };
+
+const STATUS_OPTIONS = Object.entries(TYPE_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
 
 export function TransactionsPage() {
   const search = routeApi.useSearch();
@@ -83,13 +73,13 @@ export function TransactionsPage() {
   const debouncedName = useDebouncedValue(nameInput, 300);
 
   useEffect(() => {
-    if (debouncedName !== nameQuery) {
+    if (debouncedName === nameInput && debouncedName !== nameQuery) {
       navigate({
         search: (prev) => ({ ...prev, name: debouncedName, page: 1 }),
         replace: true,
       });
     }
-  }, [debouncedName, nameQuery, navigate]);
+  }, [debouncedName, nameInput, nameQuery, navigate]);
 
   useEffect(() => {
     setNameInput(nameQuery);
@@ -102,11 +92,13 @@ export function TransactionsPage() {
   const hasActiveFilters =
     types.length > 0 || selectedTagIds.length > 0 || nameQuery !== "";
 
-  const toggleTag = (tagId: string) => {
-    const next = selectedTagIds.includes(tagId)
-      ? selectedTagIds.filter((id) => id !== tagId)
-      : [...selectedTagIds, tagId];
-    navigate({ search: (prev) => ({ ...prev, tagIds: next, page: 1 }) });
+  const tagOptions = tagSuggestions.map((tag) => ({
+    value: tag.id,
+    label: tag.name,
+  }));
+
+  const handleTagsChange = (values: string[]) => {
+    navigate({ search: (prev) => ({ ...prev, tagIds: values, page: 1 }) });
   };
 
   const handleTypeChange = (values: string[]) => {
@@ -150,13 +142,10 @@ export function TransactionsPage() {
         }
       />
 
-      {/* Filter bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <InputGroup className="w-full sm:max-w-xs">
-          <InputGroupAddon>
-            <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Search className="size-3.5" />
-            </span>
+        <InputGroup className="h-9 w-full rounded-full bg-card shadow-xs sm:max-w-sm">
+          <InputGroupAddon className="pl-3.5">
+            <Search className="size-4 text-muted-foreground" />
           </InputGroupAddon>
           <InputGroupInput
             placeholder="Search transactions…"
@@ -165,11 +154,12 @@ export function TransactionsPage() {
             aria-label="Search transactions by name"
           />
           {nameInput && (
-            <InputGroupAddon align="inline-end">
+            <InputGroupAddon align="inline-end" className="pr-2">
               <InputGroupButton
                 size="icon-xs"
                 aria-label="Clear search"
                 onClick={() => setNameInput("")}
+                className="cursor-pointer rounded-full"
               >
                 <X />
               </InputGroupButton>
@@ -177,94 +167,29 @@ export function TransactionsPage() {
           )}
         </InputGroup>
 
-        <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-          <ToggleGroup
-            multiple
-            value={types}
-            onValueChange={handleTypeChange}
-            variant="outline"
-          >
-            <ToggleGroupItem value="income" className="cursor-pointer">
-              Income
-            </ToggleGroupItem>
-            <ToggleGroupItem value="expense" className="cursor-pointer">
-              Expense
-            </ToggleGroupItem>
-            <ToggleGroupItem value="canceled_income" className="cursor-pointer">
-              Cancelled
-            </ToggleGroupItem>
-            <ToggleGroupItem
-              value="income_cancellation"
-              className="cursor-pointer"
-            >
-              Cancellations
-            </ToggleGroupItem>
-          </ToggleGroup>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={cn(
-                "inline-flex items-center gap-1.5 h-8 px-3 text-sm font-medium rounded-lg border border-input bg-transparent",
-                "cursor-pointer hover:bg-muted transition-colors duration-150",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-              )}
-            >
-              Tags
-              {selectedTagIds.length > 0 && (
-                <Badge
-                  variant="secondary"
-                  className="px-1.5 py-0 h-4 text-xs tabular-nums"
-                >
-                  {selectedTagIds.length}
-                </Badge>
-              )}
-              <ChevronDown className="size-3.5 text-muted-foreground" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-44">
-              {tagSuggestions.map((tag) => (
-                <DropdownMenuCheckboxItem
-                  key={tag.id}
-                  checked={selectedTagIds.includes(tag.id)}
-                  onCheckedChange={() => toggleTag(tag.id)}
-                  className="cursor-pointer"
-                >
-                  {tag.name}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+          <FacetedFilter
+            label="Status"
+            options={STATUS_OPTIONS}
+            selected={types}
+            onChange={handleTypeChange}
+          />
+          <FacetedFilter
+            label="Tags"
+            options={tagOptions}
+            selected={selectedTagIds}
+            onChange={handleTagsChange}
+            searchable
+            searchPlaceholder="Search tags…"
+            emptyText="No tags found."
+          />
         </div>
       </div>
 
-      {/* Active filters + ledger count */}
       <div className="flex min-h-6 flex-wrap items-center gap-2">
-        {types.map((t) => (
-          <FilterChip
-            key={t}
-            label={TYPE_LABELS[t] ?? t}
-            removeLabel={`Clear ${TYPE_LABELS[t] ?? t} filter`}
-            onRemove={() =>
-              navigate({
-                search: (prev) => ({
-                  ...prev,
-                  types: prev.types.filter((x) => x !== t),
-                  page: 1,
-                }),
-              })
-            }
-          />
-        ))}
-        {selectedTags.map((tag) => (
-          <FilterChip
-            key={tag.id}
-            prefix="Tag:"
-            label={tag.name}
-            removeLabel={`Remove ${tag.name} tag`}
-            onRemove={() => toggleTag(tag.id)}
-          />
-        ))}
         {nameQuery !== "" && (
           <FilterChip
+            prefix="search:"
             label={`“${nameQuery}”`}
             removeLabel="Clear search"
             onRemove={() => {
@@ -273,6 +198,22 @@ export function TransactionsPage() {
                 search: (prev) => ({ ...prev, name: "", page: 1 }),
               });
             }}
+          />
+        )}
+        {types.length > 0 && (
+          <FilterChip
+            prefix="status:"
+            label={types.map((t) => TYPE_LABELS[t] ?? t).join(", ")}
+            removeLabel="Clear status filter"
+            onRemove={() => handleTypeChange([])}
+          />
+        )}
+        {selectedTags.length > 0 && (
+          <FilterChip
+            prefix="tag:"
+            label={selectedTags.map((tag) => tag.name).join(", ")}
+            removeLabel="Clear tag filter"
+            onRemove={() => handleTagsChange([])}
           />
         )}
         {hasActiveFilters && (

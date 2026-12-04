@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import type { TransactionDTO } from "src/server/contracts/transaction";
 import { listTagsFn } from "src/server/functions/tags.fn";
 import { listTransactionsFn } from "src/server/functions/transactions.fn";
@@ -93,5 +93,65 @@ describe("transactions page", () => {
     await user.click(retry);
 
     expect(await screen.findByText("Groceries")).toBeInTheDocument();
+  });
+
+  it("groups the picked statuses into a single status chip", async () => {
+    vi.mocked(listTagsFn).mockResolvedValue([]);
+    vi.mocked(listTransactionsFn).mockResolvedValue(makeList([]));
+    const { user } = await renderRoute("/transactions");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Filter by status" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Income" }));
+    await user.click(screen.getByRole("option", { name: "Expense" }));
+
+    expect(await screen.findByText("Income, Expense")).toBeInTheDocument();
+    expect(screen.getByText("status:")).toBeInTheDocument();
+  });
+
+  it("narrows the tag options to the typed text and filters by the picked tag", async () => {
+    vi.mocked(listTagsFn).mockResolvedValue([
+      { id: "tag-food", name: "Food" },
+      { id: "tag-rent", name: "Rent" },
+    ]);
+    vi.mocked(listTransactionsFn).mockResolvedValue(makeList([]));
+    const { user } = await renderRoute("/transactions");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Filter by tags" }),
+    );
+    await user.type(
+      await screen.findByRole("combobox", { name: "Filter by tags" }),
+      "fo",
+    );
+
+    expect(
+      screen.queryByRole("option", { name: "Rent" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Food" }));
+    expect(await screen.findByText("tag:")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Clear tag filter" }),
+    ).toBeInTheDocument();
+  });
+
+  it("clears the search along with the other filters on clear all", async () => {
+    vi.mocked(listTagsFn).mockResolvedValue([]);
+    vi.mocked(listTransactionsFn).mockResolvedValue(makeList([]));
+    const { user, router } = await renderRoute("/transactions");
+    const searchBox = await screen.findByRole("textbox", {
+      name: "Search transactions by name",
+    });
+    await user.type(searchBox, "rent");
+    await screen.findByText("search:");
+
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ name: "" }),
+    );
+    expect(searchBox).toHaveValue("");
+    expect(screen.queryByText("search:")).not.toBeInTheDocument();
   });
 });
