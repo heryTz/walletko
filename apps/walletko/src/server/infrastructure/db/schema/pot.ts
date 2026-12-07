@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
-  integer,
   pgTable,
   text,
   timestamp,
@@ -17,7 +16,6 @@ export const pots = pgTable(
       .primaryKey()
       .$defaultFn(() => createId()),
     name: text("name").notNull(),
-    percentage: integer("percentage").notNull(),
     color: text("color").notNull(),
     isDefault: boolean("is_default").notNull(),
     userId: text("user_id").notNull(),

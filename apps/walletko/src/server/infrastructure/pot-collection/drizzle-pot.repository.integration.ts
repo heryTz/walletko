@@ -4,7 +4,6 @@ import { Color } from "src/server/domain/shared/value-object/color";
 import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 import { DrizzlePotRepository } from "src/server/infrastructure/pot-collection/drizzle-pot.repository";
 import { DrizzleUnitOfWork } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 import { createTestDb, type TestDb } from "tests/helpers/db";
@@ -40,7 +39,6 @@ describe("DrizzlePotRepository", () => {
     const userId = Id.generate();
     const pot = makePot({
       name: new Name("Savings"),
-      percentage: new Percentage(30),
       color: new Color("#ff0000"),
       isDefault: true,
       userId,
@@ -55,7 +53,6 @@ describe("DrizzlePotRepository", () => {
     const [found] = await repo.findAll(userId);
     expect(found.data.id.value).toBe(pot.data.id.value);
     expect(found.data.name.value).toBe("Savings");
-    expect(found.data.percentage.value).toBe(30);
     expect(found.data.color.value).toBe("#ff0000");
     expect(found.data.isDefault).toBe(true);
     expect(found.data.userId.value).toBe(userId.value);
@@ -66,23 +63,21 @@ describe("DrizzlePotRepository", () => {
     expect(found.data.archivedAt).toBeNull();
   });
 
-  it("updates name, percentage and color when saving an existing pot", async () => {
+  it("updates name and color when saving an existing pot", async () => {
     const userId = Id.generate();
-    const pot = makePot({ userId, percentage: new Percentage(30) });
+    const pot = makePot({ userId });
     const { uow, repo } = makeRepo();
     await repo.save(pot);
     await uow.commit();
 
     pot.changeName(new Name("Renamed"));
     pot.changeColor(new Color("#00ff00"));
-    pot.adjustPercentage(new Percentage(45));
     await repo.save(pot);
     await uow.commit();
 
     const [found] = await repo.findAll(userId);
     expect(found.data.name.value).toBe("Renamed");
     expect(found.data.color.value).toBe("#00ff00");
-    expect(found.data.percentage.value).toBe(45);
     expect(found.data.updatedAt).not.toBeNull();
   });
 

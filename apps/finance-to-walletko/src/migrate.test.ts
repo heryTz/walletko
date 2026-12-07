@@ -87,16 +87,15 @@ describe("migrate: users, pots, tags", () => {
     }
   });
 
-  it("creates exactly one default pot per user at 100%", async () => {
+  it("creates exactly one default pot per user and no allocation rule", async () => {
     expect(await count(walletko, "pots")).toBe(seed.userIds.length);
     const pots = await walletko.query<{
-      percentage: number;
       is_default: boolean;
-    }>(`SELECT percentage, is_default FROM pots`);
+    }>(`SELECT is_default FROM pots`);
     for (const pot of pots.rows) {
-      expect(pot.percentage).toBe(100);
       expect(pot.is_default).toBe(true);
     }
+    expect(await count(walletko, "allocation_rules")).toBe(0);
   });
 
   it("migrates every tag", async () => {

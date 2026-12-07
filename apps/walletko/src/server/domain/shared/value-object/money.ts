@@ -8,7 +8,7 @@ export class Money {
 
   constructor(amount: number) {
     if (amount < 0) throw new Error("Money amount cannot be negative");
-    this.cents = Math.floor(amount * 100);
+    this.cents = Math.floor(Number((amount * 100).toPrecision(15)));
   }
 
   get value() {

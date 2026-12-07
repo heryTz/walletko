@@ -8,7 +8,6 @@ import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
 import { Name } from "src/server/domain/shared/value-object/name";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 import type { DrizzleDb } from "src/server/infrastructure/db/client";
 import { pots } from "src/server/infrastructure/db/schema";
 import type { DrizzleTx } from "src/server/infrastructure/shared/drizzle-unit-of-work";
@@ -27,7 +26,6 @@ export class DrizzlePotRepository implements PotRepository {
         .values({
           id: d.id.value,
           name: d.name.value,
-          percentage: d.percentage.value,
           color: d.color.value,
           isDefault: d.isDefault,
           userId: d.userId.value,
@@ -39,7 +37,6 @@ export class DrizzlePotRepository implements PotRepository {
           target: pots.id,
           set: {
             name: d.name.value,
-            percentage: d.percentage.value,
             color: d.color.value,
             updatedAt: d.updatedAt?.value ?? null,
             archivedAt: d.archivedAt?.value ?? null,
@@ -53,7 +50,6 @@ export class DrizzlePotRepository implements PotRepository {
     new Pot({
       id: new Id(row.id),
       name: new Name(row.name),
-      percentage: new Percentage(row.percentage),
       color: new Color(row.color),
       isDefault: row.isDefault,
       userId: new Id(row.userId),
@@ -82,7 +78,6 @@ export class DrizzlePotRepository implements PotRepository {
     const rows = await this.db.execute<{
       id: string;
       name: string;
-      percentage: number;
       color: string;
       is_default: boolean;
       user_id: string;
@@ -108,7 +103,6 @@ export class DrizzlePotRepository implements PotRepository {
       const pot = new Pot({
         id: new Id(row.id),
         name: new Name(row.name),
-        percentage: new Percentage(row.percentage),
         color: new Color(row.color),
         isDefault: row.is_default,
         userId: new Id(row.user_id),

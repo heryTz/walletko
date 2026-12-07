@@ -7,6 +7,7 @@ import { resolveOwnedTags } from "src/server/application/tag/resolve-owned-tags"
 import { authMiddleware } from "src/server/auth/middleware";
 import { CancelIncomeBlockedError } from "src/server/domain/income/cancel-income-blocked.error";
 import { Id } from "src/server/domain/shared/value-object/id";
+import { DrizzleAllocationPipeRepository } from "src/server/infrastructure/allocation-rule/drizzle-allocation-pipe.repository";
 import { db } from "src/server/infrastructure/db/client";
 import { DrizzleGetIncomeCancelPreviewQuery } from "src/server/infrastructure/income/drizzle-get-income-cancel-preview.query";
 import { DrizzleIncomeRepository } from "src/server/infrastructure/income/drizzle-income.repository";
@@ -42,6 +43,7 @@ export const receiveIncomeFn = createServerFn({ method: "POST" })
     const result = await new ReceiveIncomeService({
       incomeRepo: new DrizzleIncomeRepository(db, uow),
       potRepo: new DrizzlePotRepository(db, uow),
+      pipeRepo: new DrizzleAllocationPipeRepository(db, uow),
       uow,
     }).execute({
       name: data.name,

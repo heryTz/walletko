@@ -1,3 +1,4 @@
+import type { AllocationPipe } from "../allocation-rule/allocation-pipe";
 import type { Pot } from "../pot-collection/pot";
 import { Datetime } from "../shared/value-object/datetime";
 import { Id } from "../shared/value-object/id";
@@ -29,6 +30,7 @@ export class Income {
     amount: Money;
     tags: Tag[];
     pots: Pot[];
+    pipe: AllocationPipe;
     userId: Id;
     createdAt?: Datetime;
   }) {
@@ -37,25 +39,19 @@ export class Income {
       throw new Error("No default pot provided");
     }
     const incomeId = Id.generate();
-    const allocate = (pot: Pot, amount: Money) =>
-      new PotAllocation({
-        id: Id.generate(),
-        incomeId,
-        potId: pot.data.id,
-        amount,
-        createdAt: Datetime.now(),
-        updatedAt: null,
-      });
-    const otherAllocations = params.pots
-      .filter((pot) => pot !== defaultPot)
-      .map((pot) =>
-        allocate(pot, params.amount.percentOf(pot.data.percentage)),
+    const allocations = params.pipe
+      .allocate(params.amount, defaultPot.data.id)
+      .map(
+        ({ potId, amount }) =>
+          new PotAllocation({
+            id: Id.generate(),
+            incomeId,
+            potId,
+            amount,
+            createdAt: Datetime.now(),
+            updatedAt: null,
+          }),
       );
-    const remainder = otherAllocations.reduce(
-      (left, allocation) => left.substract(allocation.data.amount),
-      params.amount,
-    );
-    const allocations = [allocate(defaultPot, remainder), ...otherAllocations];
     return new Income({
       id: incomeId,
       name: params.name,

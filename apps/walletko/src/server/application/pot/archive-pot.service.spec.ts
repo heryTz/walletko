@@ -1,4 +1,9 @@
 import { ArchivePotService } from "src/server/application/pot/archive-pot.service";
+import type { AllocationPipeRepository } from "src/server/domain/allocation-rule/allocation-pipe.repository";
+import {
+  makeAllocationPipe,
+  type RuleSpec,
+} from "src/server/domain/allocation-rule/allocation-rule.factory";
 import type { Pot } from "src/server/domain/pot-collection/pot";
 import {
   makePot,
@@ -9,13 +14,17 @@ import type { PotTransferRepository } from "src/server/domain/pot-collection/pot
 import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 import { mockPort } from "tests/helpers/mock-port";
 
 const userId = Id.generate().value;
 
-const setup = (balances: { pot: Pot; cents: number }[]) => {
+const setup = (
+  balances: { pot: Pot; cents: number }[],
+  rules: RuleSpec[] = [],
+) => {
   const potRepo = mockPort<PotRepository>();
+  const pipeRepo = mockPort<AllocationPipeRepository>();
+  pipeRepo.findByUser.mockResolvedValue(makeAllocationPipe(rules));
   const transferRepo = mockPort<PotTransferRepository>();
   const uow = mockPort<UnitOfWork>();
   potRepo.findSnapshot.mockResolvedValue(
@@ -23,77 +32,77 @@ const setup = (balances: { pot: Pot; cents: number }[]) => {
       makePotSnapshot({ pot, balance: Money.fromCents(cents) }),
     ),
   );
-  const service = new ArchivePotService({ potRepo, transferRepo, uow });
+  const service = new ArchivePotService({
+    potRepo,
+    pipeRepo,
+    transferRepo,
+    uow,
+  });
   const savedPot = (id: Id) =>
     potRepo.save.mock.calls
       .map(([pot]) => pot)
       .find((pot) => pot.data.id.isEqual(id));
-  return { potRepo, transferRepo, uow, service, savedPot };
+  return { potRepo, pipeRepo, transferRepo, uow, service, savedPot };
 };
 
 describe("ArchivePotService", () => {
   describe("when the pot has no balance", () => {
-    it("saves the pot as archived and the remaining pots with their new percentages, without a transfer", async () => {
-      const defaultPot = makePot({
-        percentage: new Percentage(40),
-        isDefault: true,
-      });
-      const pot2 = makePot({ percentage: new Percentage(30) });
-      const pot3 = makePot({ percentage: new Percentage(30) });
+    it("saves the pot as archived, without a transfer", async () => {
+      const defaultPot = makePot({ isDefault: true });
+      const pot = makePot({});
       const { transferRepo, service, savedPot } = setup([
         { pot: defaultPot, cents: 0 },
-        { pot: pot2, cents: 0 },
-        { pot: pot3, cents: 0 },
+        { pot, cents: 0 },
       ]);
 
-      await service.execute({
-        potId: pot2.data.id.value,
-        userId,
-        remainingPotsPercentages: [
-          { id: defaultPot.data.id.value, percentage: 50 },
-          { id: pot3.data.id.value, percentage: 50 },
-        ],
-      });
+      await service.execute({ potId: pot.data.id.value, userId });
 
-      expect(savedPot(pot2.data.id)?.data.archivedAt).not.toBeNull();
-      expect(savedPot(defaultPot.data.id)?.data.percentage.value).toBe(50);
-      expect(savedPot(pot3.data.id)?.data.percentage.value).toBe(50);
+      expect(savedPot(pot.data.id)?.data.archivedAt).not.toBeNull();
       expect(transferRepo.save).not.toHaveBeenCalled();
     });
+  });
 
-    it("archives the last non-default pot, leaving the default pot at 100%", async () => {
-      const defaultPot = makePot({
-        percentage: new Percentage(50),
-        isDefault: true,
-      });
-      const pot2 = makePot({ percentage: new Percentage(50) });
-      const { transferRepo, service, savedPot } = setup([
-        { pot: defaultPot, cents: 0 },
-        { pot: pot2, cents: 0 },
-      ]);
-
-      await service.execute({
-        potId: pot2.data.id.value,
-        userId,
-        remainingPotsPercentages: [
-          { id: defaultPot.data.id.value, percentage: 100 },
+  describe("when the pot is used in allocation rules", () => {
+    it("saves the rules without its pours and drops the rules left with no pour", async () => {
+      const defaultPot = makePot({ isDefault: true });
+      const pot = makePot({});
+      const other = makePot({});
+      const sharedId = Id.generate();
+      const { pipeRepo, service } = setup(
+        [
+          { pot: defaultPot, cents: 0 },
+          { pot, cents: 0 },
+          { pot: other, cents: 0 },
         ],
-      });
+        [
+          {
+            id: sharedId,
+            kind: "percentage",
+            pours: [
+              [pot, 30],
+              [other, 20],
+            ],
+          },
+          { kind: "fixed", pours: [[pot, 100]] },
+        ],
+      );
 
-      expect(savedPot(pot2.data.id)?.data.archivedAt).not.toBeNull();
-      expect(savedPot(defaultPot.data.id)?.data.percentage.value).toBe(100);
-      expect(transferRepo.save).not.toHaveBeenCalled();
+      await service.execute({ potId: pot.data.id.value, userId });
+
+      const [saved] = pipeRepo.save.mock.calls[0];
+      expect(saved.data.rules.map((r) => r.data.id.value)).toEqual([
+        sharedId.value,
+      ]);
+      expect(saved.data.rules[0].usesPot(pot.data.id)).toBe(false);
+      expect(saved.data.rules[0].usesPot(other.data.id)).toBe(true);
     });
   });
 
   describe("when the pot has a balance", () => {
     it("saves a transfer of the full balance to the destination, then archives the pot", async () => {
-      const defaultPot = makePot({
-        percentage: new Percentage(40),
-        isDefault: true,
-      });
-      const pot2 = makePot({ percentage: new Percentage(30) });
-      const pot3 = makePot({ percentage: new Percentage(30) });
+      const defaultPot = makePot({ isDefault: true });
+      const pot2 = makePot({});
+      const pot3 = makePot({});
       const { transferRepo, service, savedPot } = setup([
         { pot: defaultPot, cents: 0 },
         { pot: pot2, cents: 5000 },
@@ -104,10 +113,6 @@ describe("ArchivePotService", () => {
         potId: pot2.data.id.value,
         userId,
         toPotId: defaultPot.data.id.value,
-        remainingPotsPercentages: [
-          { id: defaultPot.data.id.value, percentage: 50 },
-          { id: pot3.data.id.value, percentage: 50 },
-        ],
       });
 
       expect(transferRepo.save).toHaveBeenCalledTimes(1);
@@ -123,11 +128,8 @@ describe("ArchivePotService", () => {
     });
 
     it("throws without writing when no destination is given", async () => {
-      const defaultPot = makePot({
-        percentage: new Percentage(60),
-        isDefault: true,
-      });
-      const pot2 = makePot({ percentage: new Percentage(40) });
+      const defaultPot = makePot({ isDefault: true });
+      const pot2 = makePot({});
       const { potRepo, transferRepo, uow, service } = setup([
         { pot: defaultPot, cents: 0 },
         { pot: pot2, cents: 5000 },
@@ -137,9 +139,6 @@ describe("ArchivePotService", () => {
         service.execute({
           potId: pot2.data.id.value,
           userId,
-          remainingPotsPercentages: [
-            { id: defaultPot.data.id.value, percentage: 100 },
-          ],
         }),
       ).rejects.toThrow("A destination pot is required to move the balance");
       expect(transferRepo.save).not.toHaveBeenCalled();
@@ -148,11 +147,8 @@ describe("ArchivePotService", () => {
     });
 
     it("throws without writing when the destination is the pot being archived", async () => {
-      const defaultPot = makePot({
-        percentage: new Percentage(60),
-        isDefault: true,
-      });
-      const pot2 = makePot({ percentage: new Percentage(40) });
+      const defaultPot = makePot({ isDefault: true });
+      const pot2 = makePot({});
       const { potRepo, transferRepo, service } = setup([
         { pot: defaultPot, cents: 0 },
         { pot: pot2, cents: 5000 },
@@ -163,9 +159,6 @@ describe("ArchivePotService", () => {
           potId: pot2.data.id.value,
           userId,
           toPotId: pot2.data.id.value,
-          remainingPotsPercentages: [
-            { id: defaultPot.data.id.value, percentage: 100 },
-          ],
         }),
       ).rejects.toThrow("Cannot transfer balance to the pot being archived");
       expect(transferRepo.save).not.toHaveBeenCalled();
@@ -173,11 +166,8 @@ describe("ArchivePotService", () => {
     });
 
     it("throws without writing when the destination is not found", async () => {
-      const defaultPot = makePot({
-        percentage: new Percentage(60),
-        isDefault: true,
-      });
-      const pot2 = makePot({ percentage: new Percentage(40) });
+      const defaultPot = makePot({ isDefault: true });
+      const pot2 = makePot({});
       const { potRepo, transferRepo, service } = setup([
         { pot: defaultPot, cents: 0 },
         { pot: pot2, cents: 5000 },
@@ -188,9 +178,6 @@ describe("ArchivePotService", () => {
           potId: pot2.data.id.value,
           userId,
           toPotId: Id.generate().value,
-          remainingPotsPercentages: [
-            { id: defaultPot.data.id.value, percentage: 100 },
-          ],
         }),
       ).rejects.toThrow("Destination pot not found");
       expect(transferRepo.save).not.toHaveBeenCalled();
@@ -199,11 +186,8 @@ describe("ArchivePotService", () => {
   });
 
   it("commits the unit of work", async () => {
-    const defaultPot = makePot({
-      percentage: new Percentage(50),
-      isDefault: true,
-    });
-    const pot2 = makePot({ percentage: new Percentage(50) });
+    const defaultPot = makePot({ isDefault: true });
+    const pot2 = makePot({});
     const { uow, service } = setup([
       { pot: defaultPot, cents: 0 },
       { pot: pot2, cents: 0 },
@@ -212,28 +196,19 @@ describe("ArchivePotService", () => {
     await service.execute({
       potId: pot2.data.id.value,
       userId,
-      remainingPotsPercentages: [
-        { id: defaultPot.data.id.value, percentage: 100 },
-      ],
     });
 
     expect(uow.commit).toHaveBeenCalledTimes(1);
   });
 
   it("throws without writing when the pot is not found", async () => {
-    const defaultPot = makePot({
-      percentage: new Percentage(100),
-      isDefault: true,
-    });
+    const defaultPot = makePot({ isDefault: true });
     const { potRepo, service } = setup([{ pot: defaultPot, cents: 0 }]);
 
     await expect(
       service.execute({
         potId: Id.generate().value,
         userId,
-        remainingPotsPercentages: [
-          { id: defaultPot.data.id.value, percentage: 100 },
-        ],
       }),
     ).rejects.toThrow("Pot not found in snapshots");
     expect(potRepo.save).not.toHaveBeenCalled();

@@ -94,4 +94,8 @@ describe("money", () => {
     const m = Money.fromCents(100).percentOf(new Percentage(29));
     expect(m.rawCents).toBe(29);
   });
+
+  it("keeps the exact cents of an amount that does not survive a float round trip", () => {
+    expect(new Money(19.99).rawCents).toBe(1999);
+  });
 });

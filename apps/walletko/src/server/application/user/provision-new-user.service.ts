@@ -5,7 +5,6 @@ import { Color } from "src/server/domain/shared/value-object/color";
 import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Name } from "src/server/domain/shared/value-object/name";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 
 type ProvisionNewUserCommand = { userId: string };
 
@@ -17,7 +16,6 @@ export class ProvisionNewUserService {
     const pot = new Pot({
       id: Id.generate(),
       name: new Name("General"),
-      percentage: new Percentage(100),
       color: new Color("#4fb8b2"),
       isDefault: true,
       userId,

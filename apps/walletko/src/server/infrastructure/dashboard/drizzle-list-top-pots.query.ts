@@ -40,7 +40,6 @@ export class DrizzleListTopPotsQuery {
       .select({
         id: pots.id,
         name: pots.name,
-        percentage: pots.percentage,
         color: pots.color,
         isDefault: pots.isDefault,
         createdAt: pots.createdAt,
@@ -53,7 +52,12 @@ export class DrizzleListTopPotsQuery {
       .leftJoin(incomeSubquery, eq(incomeSubquery.potId, pots.id))
       .leftJoin(expenseSubquery, eq(expenseSubquery.potId, pots.id))
       .where(and(eq(pots.userId, userId), isNull(pots.archivedAt)))
-      .orderBy(desc(pots.isDefault), desc(pots.percentage))
+      .orderBy(
+        desc(pots.isDefault),
+        desc(
+          sql`COALESCE(${incomeSubquery.total}, 0) - COALESCE(${expenseSubquery.total}, 0)`,
+        ),
+      )
       .limit(limit);
   }
 }
