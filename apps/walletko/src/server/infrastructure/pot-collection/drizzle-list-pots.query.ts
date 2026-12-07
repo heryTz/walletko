@@ -42,7 +42,6 @@ export class DrizzleListPotsQuery {
       .select({
         id: pots.id,
         name: pots.name,
-        percentage: pots.percentage,
         color: pots.color,
         isDefault: pots.isDefault,
         createdAt: pots.createdAt,

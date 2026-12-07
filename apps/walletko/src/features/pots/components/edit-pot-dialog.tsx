@@ -18,7 +18,6 @@ import { z } from "zod";
 type Pot = {
   id: string;
   name: string;
-  percentage: number;
   color: string;
   isDefault: boolean;
 };

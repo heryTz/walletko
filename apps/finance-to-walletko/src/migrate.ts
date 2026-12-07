@@ -3,7 +3,6 @@ import pg from "pg";
 import { decimalStringToCents } from "./amount";
 
 const DEFAULT_POT_NAME = "Main";
-const DEFAULT_POT_PERCENTAGE = 100;
 const DEFAULT_POT_COLOR = "#64748b";
 // walletko stores amounts as bigint but maps them to JS numbers, so the real
 // ceiling is float64 integer precision rather than the column width.
@@ -129,12 +128,11 @@ export async function migrate(opts: {
       summary.users++;
 
       await walletko.query(
-        `INSERT INTO pots(id,name,percentage,color,is_default,user_id,created_at,updated_at,archived_at)
-         VALUES($1,$2,$3,$4,true,$5,$6,NULL,NULL) ON CONFLICT DO NOTHING`,
+        `INSERT INTO pots(id,name,color,is_default,user_id,created_at,updated_at,archived_at)
+         VALUES($1,$2,$3,true,$4,$5,NULL,NULL) ON CONFLICT DO NOTHING`,
         [
           createId(),
           DEFAULT_POT_NAME,
-          DEFAULT_POT_PERCENTAGE,
           DEFAULT_POT_COLOR,
           user.id,
           user.createdAt,

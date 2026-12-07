@@ -2,12 +2,10 @@ import type { Color } from "../shared/value-object/color";
 import { Datetime } from "../shared/value-object/datetime";
 import type { Id } from "../shared/value-object/id";
 import type { Name } from "../shared/value-object/name";
-import type { Percentage } from "../shared/value-object/percentage";
 
 type PotProps = {
   id: Id;
   name: Name;
-  percentage: Percentage;
   color: Color;
   readonly isDefault: boolean;
   userId: Id;
@@ -21,11 +19,6 @@ export class Pot {
 
   constructor(params: PotProps) {
     this.props = params;
-  }
-
-  adjustPercentage(percentage: Percentage) {
-    this.props.percentage = percentage;
-    this.props.updatedAt = Datetime.now();
   }
 
   changeColor(color: Color) {

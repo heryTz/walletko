@@ -1,10 +1,11 @@
 import { ReceiveIncomeService } from "src/server/application/income/receive-income.service";
+import type { AllocationPipeRepository } from "src/server/domain/allocation-rule/allocation-pipe.repository";
+import { makeAllocationPipe } from "src/server/domain/allocation-rule/allocation-rule.factory";
 import type { IncomeRepository } from "src/server/domain/income/income.repository";
 import { makePot } from "src/server/domain/pot-collection/pot.factory";
 import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
 import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 import { mockPort } from "tests/helpers/mock-port";
 
 const userId = Id.generate().value;
@@ -12,11 +13,19 @@ const userId = Id.generate().value;
 const setup = () => {
   const incomeRepo = mockPort<IncomeRepository>();
   const potRepo = mockPort<PotRepository>();
+  const pipeRepo = mockPort<AllocationPipeRepository>();
   const uow = mockPort<UnitOfWork>();
-  const pot = makePot({ percentage: new Percentage(100), isDefault: true });
-  potRepo.findAll.mockResolvedValue([pot]);
-  const service = new ReceiveIncomeService({ incomeRepo, potRepo, uow });
-  return { incomeRepo, uow, pot, service };
+  const pot = makePot({ isDefault: true });
+  const savings = makePot({});
+  potRepo.findAll.mockResolvedValue([pot, savings]);
+  pipeRepo.findByUser.mockResolvedValue(makeAllocationPipe([]));
+  const service = new ReceiveIncomeService({
+    incomeRepo,
+    potRepo,
+    pipeRepo,
+    uow,
+  });
+  return { incomeRepo, pipeRepo, uow, pot, savings, service };
 };
 
 describe("ReceiveIncomeService", () => {
@@ -37,15 +46,25 @@ describe("ReceiveIncomeService", () => {
     expect(saved.data.tags.map((t) => t.data.name.value)).toEqual(["tag"]);
   });
 
-  it("allocates the amount across the user's pots", async () => {
-    const { incomeRepo, pot, service } = setup();
+  it("allocates the amount through the user's allocation rules", async () => {
+    const { incomeRepo, pipeRepo, pot, savings, service } = setup();
+    pipeRepo.findByUser.mockResolvedValue(
+      makeAllocationPipe([{ kind: "percentage", pours: [[savings, 40]] }]),
+    );
 
     await service.execute({ name: "Mission", amount: 100, tags: [], userId });
 
     const [saved] = incomeRepo.save.mock.calls[0];
-    expect(saved.data.allocations).toHaveLength(1);
-    expect(saved.data.allocations[0].data.potId.value).toBe(pot.data.id.value);
-    expect(saved.data.allocations[0].data.amount.value).toBe(100);
+    const allocated = saved.data.allocations.map((a) => ({
+      potId: a.data.potId.value,
+      cents: a.data.amount.rawCents,
+    }));
+    expect(allocated).toEqual(
+      expect.arrayContaining([
+        { potId: savings.data.id.value, cents: 4000 },
+        { potId: pot.data.id.value, cents: 6000 },
+      ]),
+    );
   });
 
   it("saves the income with the provided createdAt", async () => {

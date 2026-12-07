@@ -3,14 +3,13 @@ import { makePot } from "src/server/domain/pot-collection/pot.factory";
 import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
 import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 import { mockPort } from "tests/helpers/mock-port";
 
 const userId = Id.generate().value;
 
 const setup = () => {
-  const pot = makePot({ percentage: new Percentage(60) });
-  const other = makePot({ percentage: new Percentage(40) });
+  const pot = makePot({});
+  const other = makePot({});
   const potRepo = mockPort<PotRepository>();
   const uow = mockPort<UnitOfWork>();
   potRepo.findAll.mockResolvedValue([pot, other]);

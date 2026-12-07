@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId } from "react";
 import { potsQuery } from "src/features/pots/queries";
 import { addPotFn } from "src/server/functions/pots.fn";
-import type { ModalAllocation } from "src/shared/components/allocation-disc";
 import { useAppForm } from "src/shared/form/form-setup";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
@@ -19,10 +18,7 @@ import { z } from "zod";
 
 type Pot = {
   id: string;
-  name: string;
-  percentage: number;
   color: string;
-  isDefault: boolean;
 };
 
 type Props = {
@@ -30,9 +26,6 @@ type Props = {
   onClose: () => void;
   existingPots: Pot[];
 };
-
-const NEW_POT_ID = "__new__";
-const NEW_POT_LABEL = "New Pot";
 
 const POT_COLOR_PALETTE = [
   "#4fb8b2",
@@ -49,29 +42,10 @@ function pickInitialColor(existingPots: Pot[]): string {
   return POT_COLOR_PALETTE.find((c) => !used.has(c)) ?? "#e87d4f";
 }
 
-const addPotFormSchema = z
-  .object({
-    name: z.string().trim().min(1, "Name is required."),
-    color: z.string().min(1),
-    allocations: z.array(
-      z.object({ id: z.string(), name: z.string(), percentage: z.number() }),
-    ),
-  })
-  .refine(
-    (data) => data.allocations.reduce((s, a) => s + a.percentage, 0) === 100,
-    { message: "Allocations must total 100%", path: ["allocations"] },
-  );
-
-function computeInitialAllocations(existingPots: Pot[]): ModalAllocation[] {
-  return [
-    ...existingPots.map(({ id, name, percentage }) => ({
-      id,
-      name,
-      percentage,
-    })),
-    { id: NEW_POT_ID, name: NEW_POT_LABEL, percentage: 0 },
-  ];
-}
+const addPotFormSchema = z.object({
+  name: z.string().trim().min(1, "Name is required."),
+  color: z.string().min(1),
+});
 
 export function AddPotDialog({ open, onClose, existingPots }: Props) {
   const formId = useId();
@@ -89,23 +63,10 @@ export function AddPotDialog({ open, onClose, existingPots }: Props) {
     defaultValues: {
       name: "",
       color: pickInitialColor(existingPots),
-      allocations: computeInitialAllocations(existingPots),
     },
     validators: { onSubmit: addPotFormSchema },
     onSubmit: ({ value }) => {
-      const newPot = value.allocations.find((a) => a.id === NEW_POT_ID);
-      if (!newPot) throw new Error("Cannot submit with empty new pot");
-      const otherPots = value.allocations
-        .filter((a) => a.id !== NEW_POT_ID)
-        .map((a) => ({ id: a.id, percentage: a.percentage }));
-      mutation.mutate({
-        data: {
-          name: value.name,
-          color: value.color,
-          percentage: newPot.percentage,
-          otherPots,
-        },
-      });
+      mutation.mutate({ data: { name: value.name, color: value.color } });
     },
   });
 
@@ -115,13 +76,10 @@ export function AddPotDialog({ open, onClose, existingPots }: Props) {
       f.reset({
         name: "",
         color: pickInitialColor(existingPots),
-        allocations: computeInitialAllocations(existingPots),
       });
       mutation.reset();
     }
   }, [open]);
-
-  const colors = [...existingPots.map((p) => p.color)];
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -139,20 +97,7 @@ export function AddPotDialog({ open, onClose, existingPots }: Props) {
           </DialogHeader>
 
           <div className="space-y-5 py-2">
-            <f.AppField
-              name="name"
-              listeners={{
-                onChange: ({ value }) => {
-                  f.setFieldValue("allocations", (allocations) =>
-                    allocations.map((a) =>
-                      a.id === NEW_POT_ID
-                        ? { ...a, name: value.trim() || NEW_POT_LABEL }
-                        : a,
-                    ),
-                  );
-                },
-              }}
-            >
+            <f.AppField name="name">
               {(field) => (
                 <field.InputField label="Name" placeholder="e.g. Vacation" />
               )}
@@ -161,16 +106,6 @@ export function AddPotDialog({ open, onClose, existingPots }: Props) {
             <f.AppField name="color">
               {(field) => <field.ColorField label="Color" />}
             </f.AppField>
-
-            <f.Subscribe selector={(s) => s.values.color}>
-              {(formColor) => (
-                <f.AppField name="allocations">
-                  {(field) => (
-                    <field.AllocationField colors={[...colors, formColor]} />
-                  )}
-                </f.AppField>
-              )}
-            </f.Subscribe>
 
             {mutation.isError && (
               <Alert variant="destructive">

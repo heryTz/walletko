@@ -18,8 +18,12 @@ _Avoid_: Main pot, fallback pot
 The total amount of one income given to one pot, fixed when the income is created.
 _Avoid_: Share
 
+**Allocation pipe**:
+The ordered list of a user's allocation rules that every income flows through when it is created, with whatever is left at the end going to the default pot.
+_Avoid_: Rule set, rule chain, pipeline
+
 **Allocation rule**:
-A step in the ordered pipe every income flows through: when the income matches its criteria, its pours take from what the previous rules left, and the rest passes on.
+A step in the allocation pipe: when the income matches its criteria, its pours take from what the previous rules left, and the rest passes on.
 _Avoid_: Pour rule, pot rule, routing rule, split
 
 **Pour**:

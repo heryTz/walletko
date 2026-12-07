@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
-import { potsQuery } from "src/features/pots/queries";
+import { useDescribeRule } from "src/features/pots/hooks/use-describe-rule";
+import { allocationRulesQuery, potsQuery } from "src/features/pots/queries";
+import type { AllocationRuleDTO } from "src/server/contracts/allocation-rule";
 import { archivePotFn } from "src/server/functions/pots.fn";
-import type { ModalAllocation } from "src/shared/components/allocation-disc";
 import { useAppForm } from "src/shared/form/form-setup";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
@@ -23,7 +24,6 @@ import { z } from "zod";
 type Pot = {
   id: string;
   name: string;
-  percentage: number;
   balance: number;
   color: string;
   isDefault: boolean;
@@ -34,36 +34,34 @@ type Props = {
   onClose: () => void;
   pot: Pot;
   remainingPots: Pot[];
+  allPots: Pot[];
+  rulesUsingPot: AllocationRuleDTO[];
 };
 
-const archivePotFormSchema = z
-  .object({
-    toPotId: z.string(),
-    percentages: z.array(
-      z.object({ id: z.string(), name: z.string(), percentage: z.number() }),
-    ),
-  })
-  .refine((d) => d.percentages.reduce((s, p) => s + p.percentage, 0) === 100, {
-    message: "Percentages must sum to 100",
-    path: ["percentages"],
-  });
+const archivePotFormSchema = z.object({
+  toPotId: z.string(),
+});
 
-export function ArchivePotDialog({ open, onClose, pot, remainingPots }: Props) {
+export function ArchivePotDialog({
+  open,
+  onClose,
+  pot,
+  remainingPots,
+  allPots,
+  rulesUsingPot,
+}: Props) {
   const formId = useId();
   const qc = useQueryClient();
+  const describeRule = useDescribeRule(allPots);
 
   const needsTransfer = pot.balance > 0;
   const steps = useMemo(
-    () =>
-      needsTransfer
-        ? ["move", "redistribute", "confirm"]
-        : ["redistribute", "confirm"],
+    () => (needsTransfer ? ["move", "confirm"] : ["confirm"]),
     [needsTransfer],
   );
   const [stepIndex, setStepIndex] = useState(0);
   const step = steps[stepIndex];
 
-  const colors = remainingPots.map((p) => p.color);
   const destinationOptions = remainingPots.map((p) => ({
     value: p.id,
     label: p.name,
@@ -73,19 +71,13 @@ export function ArchivePotDialog({ open, onClose, pot, remainingPots }: Props) {
     mutationFn: archivePotFn,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: potsQuery.queryKey });
+      qc.invalidateQueries({ queryKey: allocationRulesQuery.queryKey });
       qc.invalidateQueries({ queryKey: totalBalanceQuery.queryKey });
       onClose();
     },
   });
 
-  const buildDefaults = () => ({
-    toPotId: "",
-    percentages: remainingPots.map((p) => ({
-      id: p.id,
-      name: p.name,
-      percentage: p.isDefault ? p.percentage + pot.percentage : p.percentage,
-    })) as ModalAllocation[],
-  });
+  const buildDefaults = () => ({ toPotId: "" });
 
   const f = useAppForm({
     defaultValues: buildDefaults(),
@@ -98,10 +90,6 @@ export function ArchivePotDialog({ open, onClose, pot, remainingPots }: Props) {
         data: {
           potId: pot.id,
           toPotId: needsTransfer ? value.toPotId : undefined,
-          remainingPotsPercentages: value.percentages.map((p) => ({
-            id: p.id,
-            percentage: p.percentage,
-          })),
         },
       });
     },
@@ -160,21 +148,31 @@ export function ArchivePotDialog({ open, onClose, pot, remainingPots }: Props) {
               </div>
             )}
 
-            {step === "redistribute" && (
-              <div>
-                <p className="text-sm font-medium mb-3">
-                  Redistribute allocation (%)
-                </p>
-                <f.AppField name="percentages">
-                  {(field) => <field.AllocationField colors={colors} />}
-                </f.AppField>
-              </div>
-            )}
-
             {step === "confirm" && (
-              <p className="text-sm text-muted-foreground">
-                Archive {pot.name}? This cannot be undone.
-              </p>
+              <div className="space-y-3">
+                {rulesUsingPot.length > 0 && (
+                  <Alert>
+                    <AlertDescription>
+                      <p>
+                        {pot.name} is used in these allocation rules. Its pours
+                        will be removed and what they took passes on. Rules left
+                        with no pot are deleted.
+                      </p>
+                      <ul
+                        aria-label="Rules using this pot"
+                        className="mt-2 list-disc pl-4"
+                      >
+                        {rulesUsingPot.map((rule) => (
+                          <li key={rule.id}>{describeRule(rule)}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  Archive {pot.name}? This cannot be undone.
+                </p>
+              </div>
             )}
 
             {mutation.isError && (
@@ -208,13 +206,7 @@ export function ArchivePotDialog({ open, onClose, pot, remainingPots }: Props) {
             {step !== "confirm" ? (
               <f.Subscribe selector={(s) => s.values}>
                 {(values) => {
-                  const canProceed =
-                    step === "move"
-                      ? values.toPotId !== ""
-                      : values.percentages.reduce(
-                          (sum, p) => sum + p.percentage,
-                          0,
-                        ) === 100;
+                  const canProceed = values.toPotId !== "";
                   return (
                     <Button
                       type="button"

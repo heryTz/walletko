@@ -1,3 +1,8 @@
+export {
+  allocationRuleKind,
+  allocationRulePours,
+  allocationRules,
+} from "./allocation-rule";
 export * from "./auth";
 export { pots } from "./pot";
 export { savedViews } from "./saved-view";

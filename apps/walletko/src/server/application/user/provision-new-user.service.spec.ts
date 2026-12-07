@@ -14,7 +14,7 @@ const setup = () => {
 describe("provision new user", () => {
   const userId = Id.generate().value;
 
-  it("saves a default General pot at 100%", async () => {
+  it("saves a default General pot", async () => {
     const { potRepo, service } = setup();
 
     await service.execute({ userId });
@@ -22,7 +22,6 @@ describe("provision new user", () => {
     expect(potRepo.save).toHaveBeenCalledTimes(1);
     const [saved] = potRepo.save.mock.calls[0];
     expect(saved.data.name.value).toBe("General");
-    expect(saved.data.percentage.value).toBe(100);
     expect(saved.data.userId.value).toBe(userId);
     expect(saved.data.isDefault).toBe(true);
     expect(saved.data.color.value).toBe("#4fb8b2");

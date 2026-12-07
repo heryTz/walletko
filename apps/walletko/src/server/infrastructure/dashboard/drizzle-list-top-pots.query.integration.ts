@@ -27,29 +27,40 @@ describe("DrizzleListTopPotsQuery", () => {
     await truncateAll(db);
   });
 
-  it("default pot is always returned first regardless of percentage", async () => {
-    const userId = createId();
-    const defaultPot = await insertPot(db, {
-      userId,
-      overrides: { isDefault: true, percentage: 5 },
+  const insertPotWithBalance = async (
+    userId: string,
+    balance: number,
+    overrides: { isDefault?: boolean } = {},
+  ) => {
+    const pot = await insertPot(db, { userId, overrides });
+    const tx = await insertTransaction(db, { userId });
+    await insertPotAllocation(db, {
+      transactionId: tx.id,
+      potId: pot.id,
+      amount: balance,
     });
-    await insertPot(db, { userId, overrides: { percentage: 80 } });
-    await insertPot(db, { userId, overrides: { percentage: 60 } });
+    return pot;
+  };
+
+  it("default pot is always returned first regardless of balance", async () => {
+    const userId = createId();
+    const defaultPot = await insertPotWithBalance(userId, 500, {
+      isDefault: true,
+    });
+    await insertPotWithBalance(userId, 8000);
+    await insertPotWithBalance(userId, 6000);
 
     const results = await query.execute(userId, 10);
 
     expect(results[0].id).toBe(defaultPot.id);
   });
 
-  it("non-default pots are ordered by percentage descending", async () => {
+  it("non-default pots are ordered by balance descending", async () => {
     const userId = createId();
-    await insertPot(db, {
-      userId,
-      overrides: { isDefault: true, percentage: 10 },
-    });
-    const high = await insertPot(db, { userId, overrides: { percentage: 80 } });
-    const mid = await insertPot(db, { userId, overrides: { percentage: 50 } });
-    const low = await insertPot(db, { userId, overrides: { percentage: 20 } });
+    await insertPotWithBalance(userId, 100, { isDefault: true });
+    const mid = await insertPotWithBalance(userId, 5000);
+    const high = await insertPotWithBalance(userId, 8000);
+    const low = await insertPotWithBalance(userId, 2000);
 
     const results = await query.execute(userId, 10);
 

@@ -166,7 +166,6 @@ export function DashboardPage() {
                   name={pot.name}
                   balance={pot.balance}
                   color={pot.color}
-                  percentage={pot.percentage}
                 />
               </div>
             ))}
@@ -179,7 +178,6 @@ export function DashboardPage() {
                 name={pot.name}
                 balance={pot.balance}
                 color={pot.color}
-                percentage={pot.percentage}
               />
             ))}
           </div>

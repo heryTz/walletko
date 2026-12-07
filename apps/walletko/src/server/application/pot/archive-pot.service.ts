@@ -1,3 +1,4 @@
+import type { AllocationPipeRepository } from "src/server/domain/allocation-rule/allocation-pipe.repository";
 import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
 import { PotCollection } from "src/server/domain/pot-collection/pot-collection";
 import { PotTransfer } from "src/server/domain/pot-collection/pot-transfer";
@@ -7,19 +8,18 @@ import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
 import { Name } from "src/server/domain/shared/value-object/name";
-import { Percentage } from "src/server/domain/shared/value-object/percentage";
 
 type ArchivePotCommand = {
   potId: string;
   userId: string;
   toPotId?: string;
-  remainingPotsPercentages: { id: string; percentage: number }[];
 };
 
 export class ArchivePotService {
   constructor(
     private ctx: {
       potRepo: PotRepository;
+      pipeRepo: AllocationPipeRepository;
       transferRepo: PotTransferRepository;
       uow: UnitOfWork;
     },
@@ -65,17 +65,12 @@ export class ArchivePotService {
     const pots = snapshots.map((s) => s.data.pot);
     const potCollection = new PotCollection({ pots });
 
-    potCollection.archivePot(
-      potId,
-      cmd.remainingPotsPercentages.map((p) => ({
-        id: new Id(p.id),
-        percentage: new Percentage(p.percentage),
-      })),
-    );
+    potCollection.archivePot(potId);
+    await this.ctx.potRepo.save(snapshot.data.pot);
 
-    for (const pot of potCollection.potsData) {
-      await this.ctx.potRepo.save(pot);
-    }
+    const pipe = await this.ctx.pipeRepo.findByUser(userId);
+    pipe.removePot(potId);
+    await this.ctx.pipeRepo.save(pipe);
     await this.ctx.uow.commit();
   }
 }

@@ -1,3 +1,4 @@
+import type { AllocationPipeRepository } from "src/server/domain/allocation-rule/allocation-pipe.repository";
 import { Income } from "src/server/domain/income/income";
 import type { IncomeRepository } from "src/server/domain/income/income.repository";
 import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
@@ -22,12 +23,14 @@ export class ReceiveIncomeService {
       incomeRepo: IncomeRepository;
       uow: UnitOfWork;
       potRepo: PotRepository;
+      pipeRepo: AllocationPipeRepository;
     },
   ) {}
 
   async execute(cmd: ReceiveIncomeCommand) {
     const userId = new Id(cmd.userId);
     const pots = await this.ctx.potRepo.findAll(userId);
+    const pipe = await this.ctx.pipeRepo.findByUser(userId);
     const tags = cmd.tags.map(
       (el) =>
         new Tag({
@@ -43,6 +46,7 @@ export class ReceiveIncomeService {
       amount: new Money(cmd.amount),
       tags,
       pots,
+      pipe,
       userId,
       createdAt: cmd.createdAt ? new Datetime(cmd.createdAt) : undefined,
     });

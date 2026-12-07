@@ -1,14 +1,14 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { ArrowLeftRight, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { AddPotDialog } from "src/features/pots/components/add-pot-dialog";
+import { AllocationRulesSection } from "src/features/pots/components/allocation-rules-section";
 import { ArchivePotDialog } from "src/features/pots/components/archive-pot-dialog";
-import { EditAllocationDialog } from "src/features/pots/components/edit-allocation-dialog";
 import { EditPotDialog } from "src/features/pots/components/edit-pot-dialog";
 import type { PotListItem } from "src/features/pots/components/pot-row";
 import { PotRow } from "src/features/pots/components/pot-row";
 import { TransferPotDialog } from "src/features/pots/components/transfer-pot-dialog";
-import { potsQuery } from "src/features/pots/queries";
+import { allocationRulesQuery, potsQuery } from "src/features/pots/queries";
 import { PageContent, PageHeader } from "src/shared/layout/page";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
 import { DataList, DataListHead } from "src/shared/ui/data-list";
@@ -18,9 +18,9 @@ import { PageActions } from "src/shared/ui/page-actions";
 
 export function PotsPage() {
   const { data: pots } = useSuspenseQuery(potsQuery);
+  const { data: rules } = useSuspenseQuery(allocationRulesQuery);
   const { data: balanceData } = useSuspenseQuery(totalBalanceQuery);
   const [addOpen, setAddOpen] = useState(false);
-  const [allocationOpen, setAllocationOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [editingPot, setEditingPot] = useState<PotListItem | null>(null);
   const [archivingPot, setArchivingPot] = useState<PotListItem | null>(null);
@@ -47,12 +47,6 @@ export function PotsPage() {
             }}
             secondary={[
               {
-                key: "allocation",
-                label: "Manage Allocation",
-                icon: <SlidersHorizontalIcon className="size-4" />,
-                onClick: () => setAllocationOpen(true),
-              },
-              {
                 key: "transfer",
                 label: "Transfer",
                 icon: <ArrowLeftRight className="size-4" />,
@@ -72,7 +66,6 @@ export function PotsPage() {
             <>
               <div className="size-3 shrink-0" />
               <DataListHead className="flex-1">Pot</DataListHead>
-              <DataListHead className="w-12 text-right">Share</DataListHead>
               <DataListHead className="w-24 text-right">Balance</DataListHead>
               <div className="size-8 shrink-0" />
             </>
@@ -82,12 +75,20 @@ export function PotsPage() {
             <PotRow
               key={pot.id}
               pot={pot}
+              getsNothing={
+                !pot.isDefault &&
+                !rules.some((rule) =>
+                  rule.pours.some((pour) => pour.potId === pot.id),
+                )
+              }
               onEdit={setEditingPot}
               onArchive={handleArchive}
             />
           ))}
         </DataList>
       )}
+
+      <AllocationRulesSection pots={pots} rules={rules} />
 
       <AddPotDialog
         open={addOpen}
@@ -103,18 +104,16 @@ export function PotsPage() {
         />
       )}
 
-      <EditAllocationDialog
-        open={allocationOpen}
-        onClose={() => setAllocationOpen(false)}
-        allPots={pots}
-      />
-
       {archivingPot && (
         <ArchivePotDialog
           open={!!archivingPot}
           onClose={() => setArchivingPot(null)}
           pot={archivingPot}
           remainingPots={pots.filter((p) => p.id !== archivingPot.id)}
+          rulesUsingPot={rules.filter((rule) =>
+            rule.pours.some((pour) => pour.potId === archivingPot.id),
+          )}
+          allPots={pots}
         />
       )}
 
