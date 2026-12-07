@@ -37,10 +37,13 @@ export class Money {
   }
 
   percentOf(percentage: Percentage) {
-    return Money.fromCents(this.cents * percentage.rate);
+    return Money.fromCents((this.cents * percentage.value) / 100);
   }
 
   static fromCents(cents: number) {
-    return new Money(cents / 100);
+    if (cents < 0) throw new Error("Money amount cannot be negative");
+    const money = new Money(0);
+    money.cents = Math.floor(cents);
+    return money;
   }
 }
