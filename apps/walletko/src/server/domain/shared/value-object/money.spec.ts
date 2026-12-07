@@ -85,4 +85,13 @@ describe("money", () => {
     const m2 = m1.percentOf(new Percentage(30));
     expect(m2.value).toBe(9);
   });
+
+  it("keeps the exact cents when built from cents", () => {
+    expect(Money.fromCents(29).rawCents).toBe(29);
+  });
+
+  it("takes a percentage without losing a cent to float error", () => {
+    const m = Money.fromCents(100).percentOf(new Percentage(29));
+    expect(m.rawCents).toBe(29);
+  });
 });

@@ -13,7 +13,7 @@ const setup = () => {
   const incomeRepo = mockPort<IncomeRepository>();
   const potRepo = mockPort<PotRepository>();
   const uow = mockPort<UnitOfWork>();
-  const pot = makePot({ percentage: new Percentage(100) });
+  const pot = makePot({ percentage: new Percentage(100), isDefault: true });
   potRepo.findAll.mockResolvedValue([pot]);
   const service = new ReceiveIncomeService({ incomeRepo, potRepo, uow });
   return { incomeRepo, uow, pot, service };

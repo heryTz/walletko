@@ -32,21 +32,30 @@ export class Income {
     userId: Id;
     createdAt?: Datetime;
   }) {
-    if (!params.pots.length) {
-      throw new Error("Empty pots provided");
+    const defaultPot = params.pots.find((pot) => pot.data.isDefault);
+    if (!defaultPot) {
+      throw new Error("No default pot provided");
     }
     const incomeId = Id.generate();
-    const allocations = params.pots.map(
-      (el) =>
-        new PotAllocation({
-          id: Id.generate(),
-          incomeId,
-          potId: el.data.id,
-          amount: params.amount.percentOf(el.data.percentage),
-          createdAt: Datetime.now(),
-          updatedAt: null,
-        }),
+    const allocate = (pot: Pot, amount: Money) =>
+      new PotAllocation({
+        id: Id.generate(),
+        incomeId,
+        potId: pot.data.id,
+        amount,
+        createdAt: Datetime.now(),
+        updatedAt: null,
+      });
+    const otherAllocations = params.pots
+      .filter((pot) => pot !== defaultPot)
+      .map((pot) =>
+        allocate(pot, params.amount.percentOf(pot.data.percentage)),
+      );
+    const remainder = otherAllocations.reduce(
+      (left, allocation) => left.substract(allocation.data.amount),
+      params.amount,
     );
+    const allocations = [allocate(defaultPot, remainder), ...otherAllocations];
     return new Income({
       id: incomeId,
       name: params.name,
