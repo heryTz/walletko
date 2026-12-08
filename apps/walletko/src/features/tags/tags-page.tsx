@@ -1,23 +1,13 @@
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AddTagDialog } from "src/features/tags/components/add-tag-dialog";
+import { DeleteTagDialog } from "src/features/tags/components/delete-tag-dialog";
 import { EditTagDialog } from "src/features/tags/components/edit-tag-dialog";
 import { TagListSkeleton } from "src/features/tags/components/tag-list-skeleton";
-import {
-  TAGS_PAGE_SIZE,
-  tagKeys,
-  tagsPagedQuery,
-} from "src/features/tags/queries";
-import { deleteTagFn } from "src/server/functions/tags.fn";
+import { TAGS_PAGE_SIZE, tagsPagedQuery } from "src/features/tags/queries";
 import { PageContent, PageHeader } from "src/shared/layout/page";
 import { Badge } from "src/shared/ui/badge";
-import { ConfirmDeleteDialog } from "src/shared/ui/confirm-delete-dialog";
 import { DataList, DataListHead, DataListRow } from "src/shared/ui/data-list";
 import { DropdownMenuItem } from "src/shared/ui/dropdown-menu";
 import { EmptyState } from "src/shared/ui/empty-state";
@@ -34,18 +24,9 @@ export function TagsPage() {
   const [editingTag, setEditingTag] = useState<TagListItem | null>(null);
   const [deletingTag, setDeletingTag] = useState<TagListItem | null>(null);
 
-  const qc = useQueryClient();
   const { data, isLoading, isError, refetch } = useQuery({
     ...tagsPagedQuery(page, TAGS_PAGE_SIZE),
     placeholderData: keepPreviousData,
-  });
-
-  const deleteTagMutation = useMutation({
-    mutationFn: deleteTagFn,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: tagKeys.all });
-      setDeletingTag(null);
-    },
   });
 
   const items = data?.items ?? [];
@@ -141,20 +122,10 @@ export function TagsPage() {
       )}
 
       {deletingTag && (
-        <ConfirmDeleteDialog
+        <DeleteTagDialog
           open={!!deletingTag}
           onClose={() => setDeletingTag(null)}
-          onConfirm={() =>
-            deleteTagMutation.mutate({ data: { id: deletingTag.id } })
-          }
-          title="Delete tag"
-          items={[deletingTag.name]}
-          isLoading={deleteTagMutation.isPending}
-          error={
-            deleteTagMutation.isError
-              ? "Something went wrong. Please try again."
-              : undefined
-          }
+          tag={deletingTag}
         />
       )}
     </PageContent>

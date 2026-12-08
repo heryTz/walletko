@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
-import { useDescribeRule } from "src/features/pots/hooks/use-describe-rule";
 import { allocationRulesQuery, potsQuery } from "src/features/pots/queries";
 import type { AllocationRuleDTO } from "src/server/contracts/allocation-rule";
 import { archivePotFn } from "src/server/functions/pots.fn";
 import { useAppForm } from "src/shared/form/form-setup";
+import { useDescribeRule } from "src/shared/hooks/use-describe-rule";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
 import { Button } from "src/shared/ui/button";
@@ -36,6 +36,7 @@ type Props = {
   remainingPots: Pot[];
   allPots: Pot[];
   rulesUsingPot: AllocationRuleDTO[];
+  tags: { id: string; name: string }[];
 };
 
 const archivePotFormSchema = z.object({
@@ -49,10 +50,11 @@ export function ArchivePotDialog({
   remainingPots,
   allPots,
   rulesUsingPot,
+  tags,
 }: Props) {
   const formId = useId();
   const qc = useQueryClient();
-  const describeRule = useDescribeRule(allPots);
+  const { describeRule } = useDescribeRule(allPots, tags);
 
   const needsTransfer = pot.balance > 0;
   const steps = useMemo(

@@ -2,6 +2,7 @@ export {
   allocationRuleKind,
   allocationRulePours,
   allocationRules,
+  allocationRuleTags,
 } from "./allocation-rule";
 export * from "./auth";
 export { pots } from "./pot";

@@ -1,13 +1,14 @@
 import type { Id } from "../shared/value-object/id";
 import type { Money } from "../shared/value-object/money";
 import type { Percentage } from "../shared/value-object/percentage";
+import type { Criteria, IncomeSample } from "./criteria";
 
 export type PercentagePour = { potId: Id; percentage: Percentage };
 export type FixedPour = { potId: Id; amount: Money };
 
 export type AllocationRuleProps =
-  | { id: Id; kind: "percentage"; pours: PercentagePour[] }
-  | { id: Id; kind: "fixed"; pours: FixedPour[] };
+  | { id: Id; criteria: Criteria; kind: "percentage"; pours: PercentagePour[] }
+  | { id: Id; criteria: Criteria; kind: "fixed"; pours: FixedPour[] };
 
 export type Poured = { potId: Id; amount: Money };
 
@@ -35,6 +36,10 @@ export class AllocationRule {
       }
     }
     this.props = params;
+  }
+
+  matches(income: IncomeSample) {
+    return this.props.criteria.matches(income);
   }
 
   pour(available: Money): Poured[] {
@@ -75,7 +80,22 @@ export class AllocationRule {
           };
     return pours.pours.length === 0
       ? null
-      : new AllocationRule({ id: props.id, ...pours });
+      : new AllocationRule({
+          id: props.id,
+          criteria: props.criteria,
+          ...pours,
+        });
+  }
+
+  usesTag(tagId: Id) {
+    return this.props.criteria.usesTag(tagId);
+  }
+
+  withoutTag(tagId: Id): AllocationRule | null {
+    const criteria = this.props.criteria.withoutTag(tagId);
+    return criteria.isEmpty
+      ? null
+      : new AllocationRule({ ...this.props, criteria });
   }
 
   get data() {

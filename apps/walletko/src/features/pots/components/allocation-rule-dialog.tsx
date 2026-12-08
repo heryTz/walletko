@@ -2,6 +2,7 @@ import { formOptions } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import { useEffect, useId } from "react";
+import { CriteriaTester } from "src/features/pots/components/criteria-tester";
 import { PotPicker } from "src/features/pots/components/pot-picker";
 import { allocationRulesQuery } from "src/features/pots/queries";
 import type {
@@ -38,10 +39,13 @@ type PourDraft = {
   amount: number;
 };
 
+type NamedTag = { id: string; name: string };
+
 type Props = {
   open: boolean;
   onClose: () => void;
   pots: PotWithBalanceDTO[];
+  tags: NamedTag[];
   rule?: AllocationRuleDTO;
 };
 
@@ -50,6 +54,8 @@ const PASSES_ON_COLOR = "var(--chart-inactive)";
 
 const allocationRuleFormSchema = z
   .object({
+    nameContains: z.string(),
+    tags: z.array(z.object({ value: z.string(), label: z.string() })),
     kind: z.enum(["percentage", "fixed"]),
     pours: z
       .array(
@@ -89,9 +95,15 @@ const toDrafts = (
 const ruleFormOptions = (
   rule: AllocationRuleDTO | undefined,
   pots: PotWithBalanceDTO[],
+  tags: NamedTag[],
 ) =>
   formOptions({
     defaultValues: {
+      nameContains: rule?.criteria.nameContains ?? "",
+      tags: (rule?.criteria.tagIds ?? []).map((tagId) => ({
+        value: tagId,
+        label: tags.find((t) => t.id === tagId)?.name ?? "Unknown tag",
+      })),
       kind: (rule?.kind ?? "percentage") as AllocationRuleKind,
       pours: toDrafts(rule, pots),
     },
@@ -104,15 +116,23 @@ const move = <T,>(items: T[], from: number, to: number) => {
   return next;
 };
 
-export function AllocationRuleDialog({ open, onClose, pots, rule }: Props) {
+export function AllocationRuleDialog({
+  open,
+  onClose,
+  pots,
+  tags,
+  rule,
+}: Props) {
   const formId = useId();
   const qc = useQueryClient();
   const formatError = useFormatError();
   const colorOf = (potId: string) =>
     pots.find((p) => p.id === potId)?.color ?? PASSES_ON_COLOR;
+  const tagOptions = tags.map((t) => ({ value: t.id, label: t.name }));
 
   const mutation = useMutation({
     mutationFn: async (data: {
+      criteria: { nameContains: string; tagIds: string[] };
       kind: AllocationRuleKind;
       pours: { potId: string; value: number }[];
     }) => {
@@ -129,10 +149,14 @@ export function AllocationRuleDialog({ open, onClose, pots, rule }: Props) {
   });
 
   const f = useAppForm({
-    ...ruleFormOptions(rule, pots),
+    ...ruleFormOptions(rule, pots, tags),
     validators: { onSubmit: allocationRuleFormSchema },
     onSubmit: ({ value }) => {
       mutation.mutate({
+        criteria: {
+          nameContains: value.nameContains.trim(),
+          tagIds: value.tags.map((t) => t.value),
+        },
         kind: value.kind,
         pours: value.pours.map((p) => ({
           potId: p.potId,
@@ -145,7 +169,7 @@ export function AllocationRuleDialog({ open, onClose, pots, rule }: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only on open transition
   useEffect(() => {
     if (open) {
-      f.reset(ruleFormOptions(rule, pots).defaultValues);
+      f.reset(ruleFormOptions(rule, pots, tags).defaultValues);
       mutation.reset();
     }
   }, [open]);
@@ -180,6 +204,54 @@ export function AllocationRuleDialog({ open, onClose, pots, rule }: Props) {
           </DialogHeader>
 
           <div className="space-y-5 py-2">
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label>Applies to</Label>
+                <p className="text-sm text-muted-foreground">
+                  Incomes whose name contains the text and that have any of the
+                  tags. Leave both empty to apply it to every income.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <f.AppField name="nameContains">
+                  {(field) => (
+                    <field.InputField
+                      label="Name contains"
+                      placeholder="e.g. Salary"
+                    />
+                  )}
+                </f.AppField>
+                <f.AppField name="tags">
+                  {(field) => (
+                    <field.ComboboxField
+                      label="Has any of these tags"
+                      aria-label="Income tags"
+                      options={tagOptions}
+                      placeholder="Any tags"
+                      searchPlaceholder="Search tag…"
+                      emptyText="No tags found."
+                    />
+                  )}
+                </f.AppField>
+              </div>
+              <f.Subscribe
+                selector={(s) => ({
+                  nameContains: s.values.nameContains,
+                  criteriaTags: s.values.tags,
+                })}
+              >
+                {({ nameContains, criteriaTags }) => (
+                  <CriteriaTester
+                    criteria={{
+                      nameContains,
+                      tagIds: criteriaTags.map((t) => t.value),
+                    }}
+                    tagOptions={tagOptions}
+                  />
+                )}
+              </f.Subscribe>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <f.AppField name="kind">
                 {(field) => (

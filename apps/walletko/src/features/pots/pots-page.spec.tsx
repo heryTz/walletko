@@ -4,8 +4,10 @@ import type { PotWithBalanceDTO } from "src/server/contracts/pot";
 import {
   addAllocationRuleFn,
   listAllocationRulesFn,
+  testAllocationCriteriaFn,
 } from "src/server/functions/allocation-rules.fn";
 import { getTotalBalanceFn, listPotsFn } from "src/server/functions/pots.fn";
+import { listTagsFn } from "src/server/functions/tags.fn";
 import { renderRoute } from "tests/helpers/render-route";
 
 const makePot = (
@@ -28,6 +30,8 @@ const general = makePot({
 const savings = makePot({ id: "pot-savings", name: "Savings" });
 const travel = makePot({ id: "pot-travel", name: "Travel" });
 
+const everyIncome = { nameContains: null, tagIds: [] };
+
 const renderPotsPage = (
   pots: PotWithBalanceDTO[],
   rules: AllocationRuleDTO[],
@@ -35,6 +39,10 @@ const renderPotsPage = (
   vi.mocked(listPotsFn).mockResolvedValue(pots);
   vi.mocked(getTotalBalanceFn).mockResolvedValue({ totalBalance: 0 });
   vi.mocked(listAllocationRulesFn).mockResolvedValue(rules);
+  vi.mocked(listTagsFn).mockResolvedValue([
+    { id: "tag-bonus", name: "bonus" },
+    { id: "tag-rent", name: "rent" },
+  ]);
   return renderRoute("/pots");
 };
 
@@ -47,6 +55,7 @@ describe("pots page", () => {
       [
         {
           id: "rule-1",
+          criteria: everyIncome,
           kind: "percentage",
           pours: [
             { potId: "pot-savings", value: 50 },
@@ -62,6 +71,7 @@ describe("pots page", () => {
       expect.stringContaining("50% Savings, 30% Travel, 20% passes on"),
       expect.stringContaining("Everything left → General"),
     ]);
+    expect(items[0]).toHaveTextContent("Every income");
     expect(items[1]).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -71,6 +81,7 @@ describe("pots page", () => {
       [
         {
           id: "rule-1",
+          criteria: everyIncome,
           kind: "percentage",
           pours: [{ potId: "pot-savings", value: 50 }],
         },
@@ -101,6 +112,7 @@ describe("pots page", () => {
     await vi.waitFor(() =>
       expect(addAllocationRuleFn).toHaveBeenCalledWith({
         data: {
+          criteria: { nameContains: "", tagIds: [] },
           kind: "percentage",
           pours: [
             { potId: "pot-general", value: 34 },
@@ -110,5 +122,87 @@ describe("pots page", () => {
         },
       }),
     );
+  });
+
+  it("describes each rule's criteria", async () => {
+    await renderPotsPage(
+      [general, savings],
+      [
+        {
+          id: "rule-1",
+          criteria: { nameContains: "salary", tagIds: [] },
+          kind: "percentage",
+          pours: [{ potId: "pot-savings", value: 10 }],
+        },
+        {
+          id: "rule-2",
+          criteria: { nameContains: null, tagIds: ["tag-bonus", "tag-rent"] },
+          kind: "percentage",
+          pours: [{ potId: "pot-savings", value: 10 }],
+        },
+        {
+          id: "rule-3",
+          criteria: { nameContains: "salary", tagIds: ["tag-bonus"] },
+          kind: "percentage",
+          pours: [{ potId: "pot-savings", value: 10 }],
+        },
+      ],
+    );
+
+    expect(
+      await screen.findByText('Name contains "salary"'),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Tagged bonus or rent")).toBeInTheDocument();
+    expect(
+      screen.getByText('Name contains "salary" and tagged bonus'),
+    ).toBeInTheDocument();
+  });
+
+  it("adds a rule that applies only to incomes matching its criteria", async () => {
+    vi.mocked(addAllocationRuleFn).mockResolvedValue({ id: "rule-new" });
+    const { user } = await renderPotsPage([general, savings], []);
+
+    await user.click(await screen.findByRole("button", { name: "Add rule" }));
+    await user.type(
+      await screen.findByPlaceholderText("e.g. Salary"),
+      "salary",
+    );
+    await user.click(screen.getByRole("button", { name: "Income tags" }));
+    await user.click(await screen.findByRole("option", { name: "bonus" }));
+    await user.click(
+      screen.getByRole("button", { name: "Split across all pots" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+
+    await vi.waitFor(() =>
+      expect(addAllocationRuleFn).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          criteria: { nameContains: "salary", tagIds: ["tag-bonus"] },
+        }),
+      }),
+    );
+  });
+
+  it("tells whether a sample income matches the rule's criteria", async () => {
+    vi.mocked(testAllocationCriteriaFn).mockResolvedValue({ matches: true });
+    const { user } = await renderPotsPage([general, savings], []);
+
+    await user.click(await screen.findByRole("button", { name: "Add rule" }));
+    await user.type(
+      await screen.findByPlaceholderText("e.g. Salary"),
+      "salary",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Sample income name" }),
+      "March salary",
+    );
+
+    expect(await screen.findByText("Matches this rule")).toBeInTheDocument();
+    expect(testAllocationCriteriaFn).toHaveBeenLastCalledWith({
+      data: {
+        criteria: { nameContains: "salary", tagIds: [] },
+        sample: { name: "March salary", tagIds: [] },
+      },
+    });
   });
 });

@@ -6,6 +6,7 @@ import { EditTagService } from "src/server/application/tag/edit-tag.service";
 import { authMiddleware } from "src/server/auth/middleware";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { TagNameConflictError } from "src/server/domain/tag/tag-name-conflict.error";
+import { DrizzleAllocationPipeRepository } from "src/server/infrastructure/allocation-rule/drizzle-allocation-pipe.repository";
 import { db } from "src/server/infrastructure/db/client";
 import { DrizzleUnitOfWork } from "src/server/infrastructure/shared/drizzle-unit-of-work";
 import { DrizzleListTagsQuery } from "src/server/infrastructure/tag/drizzle-list-tags.query";
@@ -94,6 +95,7 @@ export const deleteTagFn = createServerFn({ method: "POST" })
     const uow = new DrizzleUnitOfWork(db);
     const service = new DeleteTagService({
       tagRepo: new DrizzleTagRepository(db, uow),
+      pipeRepo: new DrizzleAllocationPipeRepository(db, uow),
       uow,
     });
     await service.execute({ tagId: data.id, userId: context.session.user.id });

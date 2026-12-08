@@ -2,6 +2,7 @@ import type { AllocationPipeRepository } from "src/server/domain/allocation-rule
 import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
 import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
+import type { TagRepository } from "src/server/domain/tag/tag.repository";
 import {
   type AllocationRuleInput,
   toAllocationRule,
@@ -17,6 +18,7 @@ export class EditAllocationRuleService {
     private ctx: {
       potRepo: PotRepository;
       pipeRepo: AllocationPipeRepository;
+      tagRepo: TagRepository;
       uow: UnitOfWork;
     },
   ) {}
@@ -25,7 +27,8 @@ export class EditAllocationRuleService {
     const userId = new Id(cmd.userId);
     const pots = await this.ctx.potRepo.findAll(userId);
     const pipe = await this.ctx.pipeRepo.findByUser(userId);
-    pipe.replaceRule(toAllocationRule(new Id(cmd.ruleId), cmd), pots);
+    const tags = await this.ctx.tagRepo.findAll(userId);
+    pipe.replaceRule(toAllocationRule(new Id(cmd.ruleId), cmd), pots, tags);
     await this.ctx.pipeRepo.save(pipe);
     await this.ctx.uow.commit();
   }

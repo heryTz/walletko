@@ -40,7 +40,14 @@ export class Income {
     }
     const incomeId = Id.generate();
     const allocations = params.pipe
-      .allocate(params.amount, defaultPot.data.id)
+      .allocate(
+        {
+          name: params.name.value,
+          amount: params.amount,
+          tagIds: params.tags.map((tag) => tag.data.id),
+        },
+        defaultPot.data.id,
+      )
       .map(
         ({ potId, amount }) =>
           new PotAllocation({

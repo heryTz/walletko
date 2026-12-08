@@ -3,9 +3,11 @@ import type { AllocationPipe } from "src/server/domain/allocation-rule/allocatio
 import { makeAllocationPipe } from "src/server/domain/allocation-rule/allocation-rule.factory";
 import { makePot } from "src/server/domain/pot-collection/pot.factory";
 import { Id } from "src/server/domain/shared/value-object/id";
+import { makeTag } from "src/server/domain/tag/tag.factory";
 import { DrizzleAllocationPipeRepository } from "src/server/infrastructure/allocation-rule/drizzle-allocation-pipe.repository";
 import { DrizzlePotRepository } from "src/server/infrastructure/pot-collection/drizzle-pot.repository";
 import { DrizzleUnitOfWork } from "src/server/infrastructure/shared/drizzle-unit-of-work";
+import { DrizzleTagRepository } from "src/server/infrastructure/tag/drizzle-tag.repository";
 import { createTestDb, type TestDb } from "tests/helpers/db";
 import { truncateAll } from "tests/helpers/truncate";
 
@@ -162,5 +164,38 @@ describe("DrizzleAllocationPipeRepository", () => {
       data: { rules: [] },
     });
     expect((await repo.findByUser(otherUserId)).data.rules).toHaveLength(1);
+  });
+
+  it("persists each rule's criteria", async () => {
+    const userId = Id.generate();
+    const { uow, repo, savings } = await setup(userId);
+    const tagRepo = new DrizzleTagRepository(db, uow);
+    const bonus = makeTag({ name: "bonus", userId: userId.value });
+    const rent = makeTag({ name: "rent", userId: userId.value });
+    await tagRepo.save(bonus);
+    await tagRepo.save(rent);
+    await uow.commit();
+    await repo.save(
+      makeAllocationPipe(
+        [
+          {
+            kind: "fixed",
+            pours: [[savings, 10]],
+            criteria: { nameContains: "salary", tags: [bonus, rent] },
+          },
+          { kind: "fixed", pours: [[savings, 20]] },
+        ],
+        userId,
+      ),
+    );
+    await uow.commit();
+
+    const [narrowed, everyIncome] = (await repo.findByUser(userId)).data.rules;
+
+    expect(narrowed.data.criteria.nameContains).toBe("salary");
+    expect(narrowed.data.criteria.tagIds.map((id) => id.value).sort()).toEqual(
+      [bonus.data.id.value, rent.data.id.value].sort(),
+    );
+    expect(everyIncome.data.criteria.isEmpty).toBe(true);
   });
 });
