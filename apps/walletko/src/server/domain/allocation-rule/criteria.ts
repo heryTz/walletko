@@ -6,7 +6,7 @@ const normalize = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase();
+    .toLowerCase();
 
 export class Criteria {
   readonly nameContains: string | null;

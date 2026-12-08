@@ -8,6 +8,59 @@ import {
 } from "src/server/functions/tags.fn";
 import { renderRoute } from "tests/helpers/render-route";
 
+const mockTagUsedInRules = () => {
+  vi.mocked(listTagsPagedFn).mockResolvedValue({
+    items: [{ id: "tag-bonus", name: "bonus", count: 0 }],
+    total: 1,
+    page: 1,
+    pageSize: 20,
+  });
+  vi.mocked(listTagsFn).mockResolvedValue([
+    { id: "tag-bonus", name: "bonus" },
+    { id: "tag-rent", name: "rent" },
+  ]);
+  vi.mocked(listPotsFn).mockResolvedValue([
+    {
+      id: "pot-savings",
+      name: "Savings",
+      color: "#4fb8b2",
+      isDefault: false,
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+      balance: 0,
+    },
+  ]);
+  const pours = [{ potId: "pot-savings", value: 10 }];
+  vi.mocked(listAllocationRulesFn).mockResolvedValue([
+    {
+      id: "rule-unrelated",
+      criteria: { nameContains: null, tagIds: ["tag-rent"] },
+      kind: "percentage",
+      pours,
+    },
+    {
+      id: "rule-narrowed",
+      criteria: { nameContains: "salary", tagIds: ["tag-bonus"] },
+      kind: "percentage",
+      pours,
+    },
+    {
+      id: "rule-emptied",
+      criteria: { nameContains: null, tagIds: ["tag-bonus"] },
+      kind: "percentage",
+      pours,
+    },
+  ]);
+};
+
+const openDeleteDialog = async () => {
+  const { user } = await renderRoute("/tags");
+  await user.click(
+    await screen.findByRole("button", { name: "Actions for bonus" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  return { user };
+};
+
 describe("tags page", () => {
   it("lists the user's tags with how often each is used", async () => {
     vi.mocked(listTagsPagedFn).mockResolvedValue({
@@ -43,54 +96,9 @@ describe("tags page", () => {
   });
 
   it("lists the rules using a tag before deleting it, flagging the ones deleted with it", async () => {
-    vi.mocked(listTagsPagedFn).mockResolvedValue({
-      items: [{ id: "tag-bonus", name: "bonus", count: 0 }],
-      total: 1,
-      page: 1,
-      pageSize: 20,
-    });
-    vi.mocked(listTagsFn).mockResolvedValue([
-      { id: "tag-bonus", name: "bonus" },
-      { id: "tag-rent", name: "rent" },
-    ]);
-    vi.mocked(listPotsFn).mockResolvedValue([
-      {
-        id: "pot-savings",
-        name: "Savings",
-        color: "#4fb8b2",
-        isDefault: false,
-        createdAt: new Date("2026-01-01T00:00:00Z"),
-        balance: 0,
-      },
-    ]);
-    const pours = [{ potId: "pot-savings", value: 10 }];
-    vi.mocked(listAllocationRulesFn).mockResolvedValue([
-      {
-        id: "rule-unrelated",
-        criteria: { nameContains: null, tagIds: ["tag-rent"] },
-        kind: "percentage",
-        pours,
-      },
-      {
-        id: "rule-narrowed",
-        criteria: { nameContains: "salary", tagIds: ["tag-bonus"] },
-        kind: "percentage",
-        pours,
-      },
-      {
-        id: "rule-emptied",
-        criteria: { nameContains: null, tagIds: ["tag-bonus"] },
-        kind: "percentage",
-        pours,
-      },
-    ]);
-    vi.mocked(deleteTagFn).mockResolvedValue(undefined);
-    const { user } = await renderRoute("/tags");
+    mockTagUsedInRules();
 
-    await user.click(
-      await screen.findByRole("button", { name: "Actions for bonus" }),
-    );
-    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await openDeleteDialog();
 
     const rules = await screen.findByRole("list", {
       name: "Rules using this tag",
@@ -101,8 +109,14 @@ describe("tags page", () => {
     expect(items[0]).not.toHaveTextContent("Will be deleted");
     expect(items[1]).toHaveTextContent("Rule 3: Tagged bonus");
     expect(items[1]).toHaveTextContent("Will be deleted");
+  });
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+  it("deletes the tag once confirmed", async () => {
+    mockTagUsedInRules();
+    vi.mocked(deleteTagFn).mockResolvedValue(undefined);
+    const { user } = await openDeleteDialog();
+
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
 
     await vi.waitFor(() =>
       expect(deleteTagFn).toHaveBeenCalledWith({ data: { id: "tag-bonus" } }),

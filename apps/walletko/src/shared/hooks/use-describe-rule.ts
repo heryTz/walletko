@@ -11,7 +11,7 @@ export function useDescribeRule(pots: Named[], tags: Named[]) {
   const potName = (potId: string) =>
     pots.find((p) => p.id === potId)?.name ?? "Unknown pot";
   const tagName = (tagId: string) =>
-    tags.find((t) => t.id === tagId)?.name ?? "unknown tag";
+    tags.find((t) => t.id === tagId)?.name ?? "Unknown tag";
 
   const describeCriteria = ({
     nameContains,
