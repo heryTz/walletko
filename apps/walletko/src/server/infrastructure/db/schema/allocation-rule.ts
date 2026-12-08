@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { pots } from "./pot";
+import { tags } from "./tag";
 
 export const allocationRuleKind = pgEnum("allocation_rule_kind", [
   "percentage",
@@ -23,6 +24,7 @@ export const allocationRules = pgTable(
     userId: text("user_id").notNull(),
     position: integer("position").notNull(),
     kind: allocationRuleKind("kind").notNull(),
+    nameContains: text("name_contains"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -50,5 +52,21 @@ export const allocationRulePours = pgTable(
   (t) => [
     primaryKey({ columns: [t.ruleId, t.potId] }),
     index("allocation_rule_pours_pot_id_idx").on(t.potId),
+  ],
+);
+
+export const allocationRuleTags = pgTable(
+  "allocation_rule_tags",
+  {
+    ruleId: text("rule_id")
+      .notNull()
+      .references(() => allocationRules.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "restrict" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ruleId, t.tagId] }),
+    index("allocation_rule_tags_tag_id_idx").on(t.tagId),
   ],
 );

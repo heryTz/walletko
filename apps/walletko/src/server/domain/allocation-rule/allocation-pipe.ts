@@ -1,7 +1,9 @@
 import type { Pot } from "../pot-collection/pot";
 import type { Id } from "../shared/value-object/id";
 import type { Money } from "../shared/value-object/money";
+import type { Tag } from "../tag/tag";
 import type { AllocationRule, Poured } from "./allocation-rule";
+import type { IncomeSample } from "./criteria";
 
 type AllocationPipeProps = {
   userId: Id;
@@ -15,15 +17,19 @@ export class AllocationPipe {
     this.props = params;
   }
 
-  allocate(amount: Money, defaultPotId: Id): Poured[] {
+  allocate(
+    income: IncomeSample & { amount: Money },
+    defaultPotId: Id,
+  ): Poured[] {
     const merged: Poured[] = [];
     const add = ({ potId, amount }: Poured) => {
       const existing = merged.find((m) => m.potId.isEqual(potId));
       if (existing) existing.amount = existing.amount.add(amount);
       else merged.push({ potId, amount });
     };
-    let left = amount;
+    let left = income.amount;
     for (const rule of this.props.rules) {
+      if (!rule.matches(income)) continue;
       for (const poured of rule.pour(left)) {
         left = left.substract(poured.amount);
         add(poured);
@@ -35,14 +41,16 @@ export class AllocationPipe {
     );
   }
 
-  addRule(rule: AllocationRule, activePots: Pot[]) {
+  addRule(rule: AllocationRule, activePots: Pot[], ownedTags: Tag[]) {
     this.assertPotsActive(rule, activePots);
+    this.assertTagsOwned(rule, ownedTags);
     this.props.rules.push(rule);
   }
 
-  replaceRule(rule: AllocationRule, activePots: Pot[]) {
+  replaceRule(rule: AllocationRule, activePots: Pot[], ownedTags: Tag[]) {
     const index = this.indexOf(rule.data.id);
     this.assertPotsActive(rule, activePots);
+    this.assertTagsOwned(rule, ownedTags);
     this.props.rules[index] = rule;
   }
 
@@ -69,6 +77,14 @@ export class AllocationPipe {
     });
   }
 
+  removeTag(tagId: Id) {
+    this.props.rules = this.props.rules.flatMap((rule) => {
+      if (!rule.usesTag(tagId)) return [rule];
+      const remaining = rule.withoutTag(tagId);
+      return remaining ? [remaining] : [];
+    });
+  }
+
   private indexOf(ruleId: Id) {
     const index = this.props.rules.findIndex((r) => r.data.id.isEqual(ruleId));
     if (index === -1) throw new Error("Allocation rule not found");
@@ -80,6 +96,13 @@ export class AllocationPipe {
       (potId) => !activePots.some((pot) => pot.data.id.isEqual(potId)),
     );
     if (missing) throw new Error("Pot not found");
+  }
+
+  private assertTagsOwned(rule: AllocationRule, ownedTags: Tag[]) {
+    const missing = rule.data.criteria.tagIds.find(
+      (tagId) => !ownedTags.some((tag) => tag.data.id.isEqual(tagId)),
+    );
+    if (missing) throw new Error("Tag not found");
   }
 
   get data() {

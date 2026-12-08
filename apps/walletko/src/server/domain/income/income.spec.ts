@@ -6,6 +6,8 @@ import { Datetime } from "src/server/domain/shared/value-object/datetime";
 import { Id } from "src/server/domain/shared/value-object/id";
 import { Money } from "src/server/domain/shared/value-object/money";
 import { Name } from "src/server/domain/shared/value-object/name";
+import type { Tag } from "src/server/domain/tag/tag";
+import { makeTag } from "src/server/domain/tag/tag.factory";
 
 const userId = Id.generate();
 
@@ -13,11 +15,13 @@ const receive = (params: {
   amount: number;
   pots: Pot[];
   rules?: Parameters<typeof makeAllocationPipe>[0];
+  name?: string;
+  tags?: Tag[];
 }) =>
   Income.create({
-    name: new Name("name"),
+    name: new Name(params.name ?? "name"),
     amount: new Money(params.amount),
-    tags: [],
+    tags: params.tags ?? [],
     pots: params.pots,
     pipe: makeAllocationPipe(params.rules ?? []),
     userId,
@@ -145,6 +149,58 @@ describe("income", () => {
       ).toHaveLength(1);
       expect(amountOf(income, savings)).toBe(5500);
       expect(amountOf(income, defaultPot)).toBe(4500);
+    });
+  });
+
+  describe("with rule criteria", () => {
+    it("skips the rules the income does not match, passing everything on", () => {
+      const defaultPot = makePot({ isDefault: true });
+      const rent = makePot({});
+      const savings = makePot({});
+      const bonus = makeTag({ name: "bonus" });
+
+      const income = receive({
+        amount: 1000,
+        name: "Salaire de mars",
+        pots: [defaultPot, rent, savings],
+        rules: [
+          {
+            kind: "fixed",
+            pours: [[rent, 600]],
+            criteria: { nameContains: "SALAIRE" },
+          },
+          {
+            kind: "percentage",
+            pours: [[savings, 50]],
+            criteria: { tags: [bonus] },
+          },
+        ],
+      });
+
+      expect(amountOf(income, rent)).toBe(60000);
+      expect(amountOf(income, savings)).toBeUndefined();
+      expect(amountOf(income, defaultPot)).toBe(40000);
+    });
+
+    it("applies a rule when the income has any of its tags", () => {
+      const defaultPot = makePot({ isDefault: true });
+      const savings = makePot({});
+      const bonus = makeTag({ name: "bonus" });
+
+      const income = receive({
+        amount: 100,
+        tags: [makeTag({ name: "other" }), bonus],
+        pots: [defaultPot, savings],
+        rules: [
+          {
+            kind: "percentage",
+            pours: [[savings, 50]],
+            criteria: { tags: [bonus] },
+          },
+        ],
+      });
+
+      expect(amountOf(income, savings)).toBe(5000);
     });
   });
 

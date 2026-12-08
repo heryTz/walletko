@@ -5,6 +5,7 @@ import {
 } from "src/server/domain/allocation-rule/allocation-rule.factory";
 import { makePot } from "src/server/domain/pot-collection/pot.factory";
 import { Id } from "src/server/domain/shared/value-object/id";
+import { makeTag } from "src/server/domain/tag/tag.factory";
 
 const ruleIds = (pipe: AllocationPipe) =>
   pipe.data.rules.map((r) => r.data.id.value);
@@ -56,7 +57,7 @@ describe("allocation pipe", () => {
         pours: [[pot, 50]],
       });
 
-      pipe.addRule(added, [pot]);
+      pipe.addRule(added, [pot], []);
 
       expect(ruleIds(pipe)).toEqual([first.data.id.value, added.data.id.value]);
     });
@@ -69,8 +70,26 @@ describe("allocation pipe", () => {
         pipe.addRule(
           makeAllocationRule({ kind: "fixed", pours: [[archived, 10]] }),
           [makePot({})],
+          [],
         ),
       ).toThrow("Pot not found");
+    });
+
+    it("throws when its criteria use a tag the user does not own", () => {
+      const pipe = makeAllocationPipe([]);
+      const pot = makePot({});
+
+      expect(() =>
+        pipe.addRule(
+          makeAllocationRule({
+            kind: "fixed",
+            pours: [[pot, 10]],
+            criteria: { tags: [makeTag()] },
+          }),
+          [pot],
+          [makeTag()],
+        ),
+      ).toThrow("Tag not found");
     });
   });
 
@@ -87,6 +106,7 @@ describe("allocation pipe", () => {
       pipe.replaceRule(
         makeAllocationRule({ id, kind: "percentage", pours: [[other, 40]] }),
         [pot, other],
+        [],
       );
 
       const [replaced] = pipe.data.rules;
@@ -104,6 +124,7 @@ describe("allocation pipe", () => {
         pipe.replaceRule(
           makeAllocationRule({ kind: "fixed", pours: [[pot, 10]] }),
           [pot],
+          [],
         ),
       ).toThrow("Allocation rule not found");
     });
@@ -189,6 +210,55 @@ describe("allocation pipe", () => {
       const [rule] = pipe.data.rules;
       expect(rule.usesPot(removed.data.id)).toBe(false);
       expect(rule.usesPot(kept.data.id)).toBe(true);
+    });
+  });
+
+  describe("removeTag", () => {
+    it("drops the tag from the criteria and deletes the rules left matching every income", () => {
+      const pot = makePot({});
+      const removed = makeTag({ name: "removed" });
+      const kept = makeTag({ name: "kept" });
+      const narrowed = Id.generate();
+      const named = Id.generate();
+      const emptied = Id.generate();
+      const untouched = Id.generate();
+      const pipe = makeAllocationPipe([
+        {
+          id: narrowed,
+          kind: "fixed",
+          pours: [[pot, 10]],
+          criteria: { tags: [removed, kept] },
+        },
+        {
+          id: named,
+          kind: "fixed",
+          pours: [[pot, 10]],
+          criteria: { nameContains: "salary", tags: [removed] },
+        },
+        {
+          id: emptied,
+          kind: "fixed",
+          pours: [[pot, 10]],
+          criteria: { tags: [removed] },
+        },
+        { id: untouched, kind: "fixed", pours: [[pot, 10]] },
+      ]);
+
+      pipe.removeTag(removed.data.id);
+
+      expect(ruleIds(pipe)).toEqual([
+        narrowed.value,
+        named.value,
+        untouched.value,
+      ]);
+      const [first, second] = pipe.data.rules;
+      expect(first.data.criteria.tagIds.map((id) => id.value)).toEqual([
+        kept.data.id.value,
+      ]);
+      expect(second.data.criteria).toMatchObject({
+        nameContains: "salary",
+        tagIds: [],
+      });
     });
   });
 });

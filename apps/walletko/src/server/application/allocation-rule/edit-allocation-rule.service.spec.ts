@@ -5,9 +5,12 @@ import { makePot } from "src/server/domain/pot-collection/pot.factory";
 import type { PotRepository } from "src/server/domain/pot-collection/pot.repository";
 import type { UnitOfWork } from "src/server/domain/shared/unit-of-work";
 import { Id } from "src/server/domain/shared/value-object/id";
+import { makeTag } from "src/server/domain/tag/tag.factory";
+import type { TagRepository } from "src/server/domain/tag/tag.repository";
 import { mockPort } from "tests/helpers/mock-port";
 
 const userId = Id.generate().value;
+const everyIncome = { nameContains: "", tagIds: [] };
 
 const setup = () => {
   const savings = makePot({});
@@ -16,6 +19,9 @@ const setup = () => {
   const otherId = Id.generate();
   const potRepo = mockPort<PotRepository>();
   const pipeRepo = mockPort<AllocationPipeRepository>();
+  const tagRepo = mockPort<TagRepository>();
+  const bonus = makeTag({ name: "bonus" });
+  tagRepo.findAll.mockResolvedValue([bonus]);
   const uow = mockPort<UnitOfWork>();
   potRepo.findAll.mockResolvedValue([savings, rent]);
   pipeRepo.findByUser.mockResolvedValue(
@@ -24,8 +30,13 @@ const setup = () => {
       { id: otherId, kind: "percentage", pours: [[savings, 10]] },
     ]),
   );
-  const service = new EditAllocationRuleService({ potRepo, pipeRepo, uow });
-  return { savings, rent, ruleId, otherId, pipeRepo, uow, service };
+  const service = new EditAllocationRuleService({
+    potRepo,
+    pipeRepo,
+    tagRepo,
+    uow,
+  });
+  return { savings, rent, bonus, ruleId, otherId, pipeRepo, uow, service };
 };
 
 describe("EditAllocationRuleService", () => {
@@ -34,6 +45,7 @@ describe("EditAllocationRuleService", () => {
 
     await service.execute({
       userId,
+      criteria: everyIncome,
       ruleId: ruleId.value,
       kind: "percentage",
       pours: [
@@ -60,6 +72,7 @@ describe("EditAllocationRuleService", () => {
 
     await service.execute({
       userId,
+      criteria: everyIncome,
       ruleId: ruleId.value,
       kind: "percentage",
       pours: [{ potId: savings.data.id.value, value: 20 }],
@@ -74,11 +87,31 @@ describe("EditAllocationRuleService", () => {
     await expect(
       service.execute({
         userId,
+        criteria: everyIncome,
         ruleId: Id.generate().value,
         kind: "percentage",
         pours: [{ potId: savings.data.id.value, value: 20 }],
       }),
     ).rejects.toThrow("Allocation rule not found");
     expect(pipeRepo.save).not.toHaveBeenCalled();
+  });
+
+  it("saves the rule's new criteria", async () => {
+    const { savings, bonus, ruleId, pipeRepo, service } = setup();
+
+    await service.execute({
+      userId,
+      ruleId: ruleId.value,
+      criteria: { nameContains: "bonus", tagIds: [bonus.data.id.value] },
+      kind: "percentage",
+      pours: [{ potId: savings.data.id.value, value: 20 }],
+    });
+
+    const [saved] = pipeRepo.save.mock.calls[0];
+    const { criteria } = saved.data.rules[0].data;
+    expect(criteria.nameContains).toBe("bonus");
+    expect(criteria.tagIds.map((id) => id.value)).toEqual([
+      bonus.data.id.value,
+    ]);
   });
 });

@@ -26,6 +26,7 @@ type ComboboxProps = {
   canCreate?: boolean;
   createLabel?: (search: string) => ReactNode;
   className?: string;
+  "aria-label"?: string;
 };
 
 export function Combobox({
@@ -38,6 +39,7 @@ export function Combobox({
   canCreate = false,
   createLabel,
   className,
+  "aria-label": ariaLabel,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -74,6 +76,7 @@ export function Combobox({
           <Button
             type="button"
             variant="outline"
+            aria-label={ariaLabel}
             className={cn(
               "w-full justify-between font-normal h-auto min-h-9 py-1.5 px-3 border-input bg-transparent dark:bg-input/30",
               className,
@@ -114,6 +117,7 @@ export function Combobox({
       <PopoverContent className="w-64 p-0" align="start">
         <Command shouldFilter={false}>
           <CommandInput
+            aria-label={ariaLabel}
             placeholder={searchPlaceholder}
             value={search}
             onValueChange={setSearch}

@@ -9,6 +9,7 @@ import type { PotListItem } from "src/features/pots/components/pot-row";
 import { PotRow } from "src/features/pots/components/pot-row";
 import { TransferPotDialog } from "src/features/pots/components/transfer-pot-dialog";
 import { allocationRulesQuery, potsQuery } from "src/features/pots/queries";
+import { tagsQuery } from "src/features/tags/queries";
 import { PageContent, PageHeader } from "src/shared/layout/page";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
 import { DataList, DataListHead } from "src/shared/ui/data-list";
@@ -19,6 +20,7 @@ import { PageActions } from "src/shared/ui/page-actions";
 export function PotsPage() {
   const { data: pots } = useSuspenseQuery(potsQuery);
   const { data: rules } = useSuspenseQuery(allocationRulesQuery);
+  const { data: tags } = useSuspenseQuery(tagsQuery);
   const { data: balanceData } = useSuspenseQuery(totalBalanceQuery);
   const [addOpen, setAddOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -88,7 +90,7 @@ export function PotsPage() {
         </DataList>
       )}
 
-      <AllocationRulesSection pots={pots} rules={rules} />
+      <AllocationRulesSection pots={pots} rules={rules} tags={tags} />
 
       <AddPotDialog
         open={addOpen}
@@ -114,6 +116,7 @@ export function PotsPage() {
             rule.pours.some((pour) => pour.potId === archivingPot.id),
           )}
           allPots={pots}
+          tags={tags}
         />
       )}
 
