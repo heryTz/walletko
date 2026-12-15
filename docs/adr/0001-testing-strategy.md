@@ -13,7 +13,7 @@ Asserting on writes is an exception to "test behaviour, not implementation": for
 ## Frontend
 
 - **Route level by default.** A `renderRoute(url)` helper renders the real route through the real router (memory history) with a fresh `QueryClient` per test, so loaders, guards, search params and suspense run. Tests use Testing Library and query the screen the way a user would. Each test covers one user-visible behaviour.
-- **Component level only for reusable widgets** in `src/shared/components` that carry real logic of their own (e.g. allocation sliders).
+- **Component level only for reusable widgets** in `src/shared/components` that carry real logic of their own.
 - **Server functions are the only fake.** UI tests `vi.mock` the modules in `src/server/functions/*.fn.ts` and return fixtures. They are the contract between client and server, so faking them keeps everything on the client real. `vi.mock` on any other module, and shallow rendering, are not allowed.
 - UI tests run in a separate Vitest project with a `jsdom` environment.
 

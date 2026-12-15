@@ -11,7 +11,7 @@ The UI is built on [shadcn/ui](https://ui.shadcn.com/) (`base-nova` style on Bas
 ## Placement
 
 - `src/shared/ui`: reusable, presentation-only building blocks, from shadcn or custom (`button`, `dialog`, `money`, `empty-state`, `page-fab`).
-- `src/shared/components`: shared blocks that carry domain logic (allocation sliders).
+- `src/shared/components`: shared blocks that carry domain logic.
 - `src/shared/form`: form fields.
 - `src/features/<feature>/components`: everything else. A component starts in its feature and moves to `src/shared` only once a second feature needs it.
 - Features never import from each other, and `src/shared` never imports from a feature. Both are enforced by dependency-cruiser.
