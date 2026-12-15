@@ -7,6 +7,7 @@ import {
   CommandGroup,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from "src/shared/ui/command";
 import { Money } from "src/shared/ui/money";
 import { Popover, PopoverContent, PopoverTrigger } from "src/shared/ui/popover";
@@ -14,9 +15,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "src/shared/ui/popover";
 type PotPickerProps = {
   options: PotWithBalanceDTO[];
   onSelect: (pot: PotWithBalanceDTO) => void;
+  onSplitEvenly?: () => void;
 };
 
-export function PotPicker({ options, onSelect }: PotPickerProps) {
+export function PotPicker({
+  options,
+  onSelect,
+  onSplitEvenly,
+}: PotPickerProps) {
   const [open, setOpen] = useState(false);
 
   if (options.length === 0) return null;
@@ -34,6 +40,22 @@ export function PotPicker({ options, onSelect }: PotPickerProps) {
       <PopoverContent className="w-64 p-0" align="start">
         <Command>
           <CommandList>
+            {onSplitEvenly && (
+              <>
+                <CommandGroup>
+                  <CommandItem
+                    onSelect={() => {
+                      onSplitEvenly();
+                      setOpen(false);
+                    }}
+                    className="cursor-pointer"
+                  >
+                    Split evenly across all pots
+                  </CommandItem>
+                </CommandGroup>
+                <CommandSeparator />
+              </>
+            )}
             <CommandGroup>
               {options.map((pot) => (
                 <CommandItem

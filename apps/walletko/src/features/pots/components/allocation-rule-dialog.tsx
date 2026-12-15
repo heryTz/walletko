@@ -1,9 +1,13 @@
 import { formOptions } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
-import { useEffect, useId } from "react";
+import { ChevronRightIcon, LockIcon, XIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CriteriaTester } from "src/features/pots/components/criteria-tester";
 import { PotPicker } from "src/features/pots/components/pot-picker";
+import {
+  SortableItem,
+  SortableList,
+} from "src/features/pots/components/sortable-list";
 import { allocationRulesQuery } from "src/features/pots/queries";
 import type {
   AllocationRuleDTO,
@@ -14,20 +18,25 @@ import {
   addAllocationRuleFn,
   editAllocationRuleFn,
 } from "src/server/functions/allocation-rules.fn";
-import { AllocationDisc } from "src/shared/components/allocation-disc";
-import { AllocationSliders } from "src/shared/components/allocation-sliders";
 import { useAppForm } from "src/shared/form/form-setup";
 import { useFormatError } from "src/shared/lib/use-format-error";
+import { cn } from "src/shared/lib/utils";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
 import { Button } from "src/shared/ui/button";
 import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "src/shared/ui/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "src/shared/ui/input-group";
 import { Label } from "src/shared/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "src/shared/ui/toggle-group";
 import { z } from "zod";
@@ -49,7 +58,6 @@ type Props = {
   rule?: AllocationRuleDTO;
 };
 
-const PASSES_ON_ID = "__passes_on__";
 const PASSES_ON_COLOR = "var(--chart-inactive)";
 
 const allocationRuleFormSchema = z
@@ -74,6 +82,9 @@ const allocationRuleFormSchema = z
       d.pours.reduce((s, p) => s + p.percentage, 0) <= 100,
     { message: "Percentages cannot total more than 100%.", path: ["pours"] },
   );
+
+const toPercentage = (draft: string) =>
+  draft === "" ? 0 : Math.min(100, Math.max(0, Math.round(Number(draft))));
 
 const evenSplit = (count: number) =>
   Array.from(
@@ -109,13 +120,6 @@ const ruleFormOptions = (
     },
   });
 
-const move = <T,>(items: T[], from: number, to: number) => {
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
-};
-
 export function AllocationRuleDialog({
   open,
   onClose,
@@ -124,6 +128,9 @@ export function AllocationRuleDialog({
   rule,
 }: Props) {
   const formId = useId();
+  const testerId = useId();
+  const [testerOpen, setTesterOpen] = useState(false);
+  const reorderingRef = useRef(false);
   const qc = useQueryClient();
   const formatError = useFormatError();
   const colorOf = (potId: string) =>
@@ -171,6 +178,7 @@ export function AllocationRuleDialog({
     if (open) {
       f.reset(ruleFormOptions(rule, pots, tags).defaultValues);
       mutation.reset();
+      setTesterOpen(false);
     }
   }, [open]);
 
@@ -189,7 +197,17 @@ export function AllocationRuleDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog
+      open={open}
+      onOpenChange={(v, details) => {
+        if (v) return;
+        if (details.reason === "escape-key" && reorderingRef.current) {
+          details.cancel();
+          return;
+        }
+        onClose();
+      }}
+    >
       <form
         id={formId}
         onSubmit={(e) => {
@@ -198,20 +216,22 @@ export function AllocationRuleDialog({
           f.handleSubmit();
         }}
       >
-        <DialogContent className="sm:max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="flex max-h-[90vh] w-full flex-col sm:max-w-xl"
+          onKeyDown={(event) => {
+            if (reorderingRef.current) event.preventBaseUIHandler();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{rule ? "Edit rule" : "Add rule"}</DialogTitle>
+            <DialogDescription>
+              Incomes matching the name and tags go into these pots. Leave both
+              empty to match every income.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5 py-2">
+          <div className="-mx-4 min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-1">
             <div className="space-y-3">
-              <div className="space-y-1">
-                <Label>Applies to</Label>
-                <p className="text-sm text-muted-foreground">
-                  Incomes whose name contains the text and that have any of the
-                  tags. Leave both empty to apply it to every income.
-                </p>
-              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <f.AppField name="nameContains">
                   {(field) => (
@@ -234,53 +254,44 @@ export function AllocationRuleDialog({
                   )}
                 </f.AppField>
               </div>
-              <f.Subscribe
-                selector={(s) => ({
-                  nameContains: s.values.nameContains,
-                  criteriaTags: s.values.tags,
-                })}
-              >
-                {({ nameContains, criteriaTags }) => (
-                  <CriteriaTester
-                    criteria={{
-                      nameContains,
-                      tagIds: criteriaTags.map((t) => t.value),
-                    }}
-                    tagOptions={tagOptions}
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2.5 text-muted-foreground"
+                  aria-expanded={testerOpen}
+                  aria-controls={testerId}
+                  onClick={() => setTesterOpen((o) => !o)}
+                >
+                  <ChevronRightIcon
+                    className={cn(
+                      "transition-transform",
+                      testerOpen && "rotate-90",
+                    )}
                   />
-                )}
-              </f.Subscribe>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <f.AppField name="kind">
-                {(field) => (
-                  <ToggleGroup
-                    variant="outline"
-                    aria-label="Pour"
-                    value={[field.state.value]}
-                    onValueChange={(value) => {
-                      const [kind] = value as AllocationRuleKind[];
-                      if (kind) field.handleChange(kind);
-                    }}
+                  Test with an income
+                </Button>
+                {testerOpen && (
+                  <f.Subscribe
+                    selector={(s) => ({
+                      nameContains: s.values.nameContains,
+                      criteriaTags: s.values.tags,
+                    })}
                   >
-                    <ToggleGroupItem value="percentage">
-                      Percentages
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="fixed">
-                      Fixed amounts
-                    </ToggleGroupItem>
-                  </ToggleGroup>
+                    {({ nameContains, criteriaTags }) => (
+                      <CriteriaTester
+                        id={testerId}
+                        criteria={{
+                          nameContains,
+                          tagIds: criteriaTags.map((t) => t.value),
+                        }}
+                        tagOptions={tagOptions}
+                      />
+                    )}
+                  </f.Subscribe>
                 )}
-              </f.AppField>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={splitAcrossAllPots}
-              >
-                Split across all pots
-              </Button>
+              </div>
             </div>
 
             <f.Subscribe selector={(s) => s.values.kind}>
@@ -294,101 +305,162 @@ export function AllocationRuleDialog({
                     const available = pots.filter(
                       (pot) => !pours.some((p) => p.potId === pot.id),
                     );
-                    const passesOn =
-                      100 - pours.reduce((s, p) => s + p.percentage, 0);
-                    const sliderEntries = [
-                      ...pours.map((p) => ({
-                        id: p.potId,
-                        name: p.name,
-                        percentage: p.percentage,
-                      })),
-                      {
-                        id: PASSES_ON_ID,
-                        name: "Passes on",
-                        percentage: passesOn,
-                      },
-                    ];
-                    const sliderColors = sliderEntries.map((s) =>
-                      colorOf(s.id),
-                    );
-                    const handleSlidersChange = (
-                      updated: { id: string; percentage: number }[],
-                    ) =>
-                      field.handleChange(
-                        pours.map((p) => ({
-                          ...p,
-                          percentage:
-                            updated.find((u) => u.id === p.potId)?.percentage ??
-                            p.percentage,
-                        })),
-                      );
 
                     return (
                       <div className="space-y-3">
-                        <Label>Pots</Label>
-                        <ul aria-label="Pours" className="space-y-2">
-                          {pours.map((pour, i) => (
-                            <li
-                              key={pour.potId}
-                              className="flex items-center gap-2"
-                            >
-                              <span
-                                className="size-3 shrink-0 rounded-full"
-                                style={{
-                                  backgroundColor: colorOf(pour.potId),
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Label>Pots</Label>
+                          <f.AppField name="kind">
+                            {(kindField) => (
+                              <ToggleGroup
+                                variant="outline"
+                                size="sm"
+                                aria-label="Pour"
+                                value={[kindField.state.value]}
+                                onValueChange={(value) => {
+                                  const [next] = value as AllocationRuleKind[];
+                                  if (next) kindField.handleChange(next);
                                 }}
-                              />
-                              {kind === "fixed" ? (
-                                <div className="flex-1">
-                                  <f.AppField name={`pours[${i}].amount`}>
-                                    {(amountField) => (
-                                      <amountField.AmountField
-                                        label={pour.name}
-                                      />
-                                    )}
-                                  </f.AppField>
-                                </div>
-                              ) : (
-                                <span className="flex-1 truncate text-sm">
+                              >
+                                <ToggleGroupItem value="percentage">
+                                  Percentages
+                                </ToggleGroupItem>
+                                <ToggleGroupItem value="fixed">
+                                  Fixed amounts
+                                </ToggleGroupItem>
+                              </ToggleGroup>
+                            )}
+                          </f.AppField>
+                        </div>
+                        <SortableList
+                          items={pours.map((p) => ({
+                            id: p.potId,
+                            label: p.name,
+                          }))}
+                          onReorder={(from, to) => field.moveValue(from, to)}
+                          onDraggingChange={(dragging) => {
+                            reorderingRef.current = dragging;
+                          }}
+                        >
+                          <ul aria-label="Pours" className="space-y-2">
+                            {pours.map((pour, i) => (
+                              <SortableItem
+                                key={pour.potId}
+                                id={pour.potId}
+                                label={pour.name}
+                                className="gap-2 rounded-md bg-popover"
+                              >
+                                <span
+                                  className="size-3 shrink-0 rounded-full"
+                                  style={{
+                                    backgroundColor: colorOf(pour.potId),
+                                  }}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-sm">
                                   {pour.name}
                                 </span>
-                              )}
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Move ${pour.name} up`}
-                                disabled={i === 0}
-                                onClick={() =>
-                                  field.handleChange(move(pours, i, i - 1))
-                                }
-                              >
-                                <ArrowUpIcon />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Move ${pour.name} down`}
-                                disabled={i === pours.length - 1}
-                                onClick={() =>
-                                  field.handleChange(move(pours, i, i + 1))
-                                }
-                              >
-                                <ArrowDownIcon />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Remove ${pour.name}`}
-                                onClick={() => field.removeValue(i)}
-                              >
-                                <XIcon />
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
+                                {kind === "fixed" ? (
+                                  <div className="w-36 shrink-0">
+                                    <f.AppField name={`pours[${i}].amount`}>
+                                      {(amountField) => (
+                                        <amountField.AmountField
+                                          label={`${pour.name} amount`}
+                                          hideLabel
+                                          aria-label={`${pour.name} amount`}
+                                        />
+                                      )}
+                                    </f.AppField>
+                                  </div>
+                                ) : (
+                                  <div className="w-24 shrink-0">
+                                    <f.AppField name={`pours[${i}].percentage`}>
+                                      {(percentField) => (
+                                        <InputGroup>
+                                          <InputGroupInput
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={0}
+                                            max={100}
+                                            step={1}
+                                            placeholder="0"
+                                            aria-label={`${pour.name} percentage`}
+                                            className="text-right tabular-nums"
+                                            value={
+                                              percentField.state.value === 0
+                                                ? ""
+                                                : percentField.state.value
+                                            }
+                                            onChange={(e) =>
+                                              percentField.handleChange(
+                                                toPercentage(e.target.value),
+                                              )
+                                            }
+                                            onBlur={percentField.handleBlur}
+                                          />
+                                          <InputGroupAddon align="inline-end">
+                                            %
+                                          </InputGroupAddon>
+                                        </InputGroup>
+                                      )}
+                                    </f.AppField>
+                                  </div>
+                                )}
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Remove ${pour.name}`}
+                                  onClick={() => field.removeValue(i)}
+                                >
+                                  <XIcon />
+                                </Button>
+                              </SortableItem>
+                            ))}
+                          </ul>
+                        </SortableList>
+                        {pours.length > 0 && (
+                          <f.Subscribe selector={(s) => s.values.pours}>
+                            {(current) => {
+                              const passesOn =
+                                100 -
+                                current.reduce((s, p) => s + p.percentage, 0);
+                              const over =
+                                kind === "percentage" && passesOn < 0;
+                              return (
+                                <div
+                                  role="status"
+                                  aria-label="Passes on to the next rule"
+                                  className={cn(
+                                    "flex items-center gap-2 text-sm",
+                                    over
+                                      ? "text-destructive"
+                                      : "text-muted-foreground",
+                                  )}
+                                >
+                                  <span className="flex size-7 shrink-0 items-center justify-center">
+                                    <LockIcon className="size-4" />
+                                  </span>
+                                  <span
+                                    className="size-3 shrink-0 rounded-full"
+                                    style={{
+                                      backgroundColor: PASSES_ON_COLOR,
+                                    }}
+                                  />
+                                  <span className="min-w-0 flex-1 truncate">
+                                    Passes on
+                                  </span>
+                                  <span className="pr-9 tabular-nums">
+                                    {kind === "fixed"
+                                      ? "The rest"
+                                      : over
+                                        ? `Over by ${-passesOn}%`
+                                        : `${passesOn}%`}
+                                  </span>
+                                </div>
+                              );
+                            }}
+                          </f.Subscribe>
+                        )}
                         <PotPicker
                           options={available}
                           onSelect={(pot) =>
@@ -399,23 +471,8 @@ export function AllocationRuleDialog({
                               amount: 0,
                             })
                           }
+                          onSplitEvenly={splitAcrossAllPots}
                         />
-                        {kind === "percentage" && pours.length > 0 && (
-                          <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-                            <AllocationDisc
-                              pots={sliderEntries}
-                              colors={sliderColors}
-                              onChange={handleSlidersChange}
-                            />
-                            <div className="w-full flex-1">
-                              <AllocationSliders
-                                pots={sliderEntries}
-                                colors={sliderColors}
-                                onChange={handleSlidersChange}
-                              />
-                            </div>
-                          </div>
-                        )}
                         {error && (
                           <p className="text-sm text-destructive" role="alert">
                             {error}

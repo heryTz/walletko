@@ -1,14 +1,12 @@
+import { arrayMove } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  LockIcon,
-  PencilIcon,
-  PlusIcon,
-  Trash2Icon,
-} from "lucide-react";
+import { LockIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { AllocationRuleDialog } from "src/features/pots/components/allocation-rule-dialog";
+import {
+  SortableItem,
+  SortableList,
+} from "src/features/pots/components/sortable-list";
 import { allocationRulesQuery } from "src/features/pots/queries";
 import type { AllocationRuleDTO } from "src/server/contracts/allocation-rule";
 import type { PotWithBalanceDTO } from "src/server/contracts/pot";
@@ -48,6 +46,24 @@ export function AllocationRulesSection({ pots, rules, tags }: Props) {
 
   const reorder = useMutation({
     mutationFn: reorderAllocationRulesFn,
+    onMutate: async ({ data }) => {
+      await qc.cancelQueries({
+        queryKey: allocationRulesQuery.queryKey,
+        exact: true,
+      });
+      const previous = qc.getQueryData(allocationRulesQuery.queryKey);
+      qc.setQueryData(allocationRulesQuery.queryKey, (current) =>
+        current
+          ? data.ruleIds.flatMap((id) => current.filter((r) => r.id === id))
+          : current,
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        qc.setQueryData(allocationRulesQuery.queryKey, context.previous);
+      }
+    },
     onSettled: invalidate,
   });
 
@@ -60,9 +76,11 @@ export function AllocationRulesSection({ pots, rules, tags }: Props) {
   });
 
   const moveRule = (from: number, to: number) => {
-    const ids = rules.map((r) => r.id);
-    const [id] = ids.splice(from, 1);
-    ids.splice(to, 0, id);
+    const ids = arrayMove(
+      rules.map((r) => r.id),
+      from,
+      to,
+    );
     reorder.mutate({ data: { ruleIds: ids } });
   };
 
@@ -88,54 +106,54 @@ export function AllocationRulesSection({ pots, rules, tags }: Props) {
           to the incomes matching its criteria.
         </p>
         <DataList role="list" aria-label="Allocation rules">
-          {rules.map((rule, i) => (
-            <DataListRow key={rule.id} role="listitem">
-              <span className="w-6 shrink-0 text-sm text-muted-foreground tabular-nums">
-                {i + 1}.
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">
-                  {describeCriteria(rule.criteria)}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {describePours(rule)}
-                </p>
-              </div>
-              <RowActions label={`Actions for rule ${i + 1}`}>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2"
-                  onClick={() => setEditing(rule)}
+          <SortableList
+            items={rules.map((rule, i) => ({
+              id: rule.id,
+              label: `rule ${i + 1}`,
+            }))}
+            onReorder={moveRule}
+          >
+            <div role="none" className="divide-y divide-border/60">
+              {rules.map((rule, i) => (
+                <SortableItem
+                  key={rule.id}
+                  id={rule.id}
+                  label={`rule ${i + 1}`}
+                  render={<DataListRow role="listitem" />}
+                  className="bg-card pl-2"
                 >
-                  <PencilIcon className="size-4" />
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2"
-                  disabled={i === 0}
-                  onClick={() => moveRule(i, i - 1)}
-                >
-                  <ArrowUpIcon className="size-4" />
-                  Move up
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2"
-                  disabled={i === rules.length - 1}
-                  onClick={() => moveRule(i, i + 1)}
-                >
-                  <ArrowDownIcon className="size-4" />
-                  Move down
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer gap-2"
-                  variant="destructive"
-                  onClick={() => setDeleting(rule)}
-                >
-                  <Trash2Icon className="size-4" />
-                  Delete
-                </DropdownMenuItem>
-              </RowActions>
-            </DataListRow>
-          ))}
+                  <span className="w-6 shrink-0 text-sm text-muted-foreground tabular-nums">
+                    {i + 1}.
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                      {describeCriteria(rule.criteria)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {describePours(rule)}
+                    </p>
+                  </div>
+                  <RowActions label={`Actions for rule ${i + 1}`}>
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2"
+                      onClick={() => setEditing(rule)}
+                    >
+                      <PencilIcon className="size-4" />
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2"
+                      variant="destructive"
+                      onClick={() => setDeleting(rule)}
+                    >
+                      <Trash2Icon className="size-4" />
+                      Delete
+                    </DropdownMenuItem>
+                  </RowActions>
+                </SortableItem>
+              ))}
+            </div>
+          </SortableList>
           <DataListRow
             role="listitem"
             aria-disabled="true"

@@ -1,5 +1,4 @@
 import { createFormHook, createFormHookContexts } from "@tanstack/react-form";
-import { AllocationField } from "./allocation-field";
 import { AmountField } from "./amount-field";
 import { AutocompleteField } from "./autocomplete-field";
 import { ColorField } from "./color-field";
@@ -21,7 +20,6 @@ const { useAppForm } = createFormHook({
     DatePickerField,
     ComboboxField,
     ColorField,
-    AllocationField,
   },
   formComponents: { SubmitButton },
   fieldContext,
