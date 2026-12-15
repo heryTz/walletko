@@ -15,11 +15,13 @@ import {
 
 type AmountFieldProps = {
   label: string;
+  hideLabel?: boolean;
   currency?: string;
 } & Omit<ComponentProps<"input">, "type" | "value" | "onChange" | "onBlur">;
 
 export function AmountField({
   label,
+  hideLabel,
   currency = "$",
   ...inputProps
 }: AmountFieldProps) {
@@ -41,7 +43,7 @@ export function AmountField({
   };
 
   return (
-    <FormField label={label} error={error}>
+    <FormField label={label} hideLabel={hideLabel} error={error}>
       <InputGroup>
         <InputGroupAddon>{currency}</InputGroupAddon>
         <InputGroupInput

@@ -1,5 +1,7 @@
-import type { ModalAllocation } from "src/shared/components/allocation-disc";
-import { AllocationSliders } from "src/shared/components/allocation-sliders";
+import {
+  AllocationSliders,
+  type ModalAllocation,
+} from "src/shared/components/allocation-sliders";
 import { useFieldContext } from "src/shared/form/form-setup";
 import { useFormatError } from "src/shared/lib/use-format-error";
 import { cn } from "src/shared/lib/utils";

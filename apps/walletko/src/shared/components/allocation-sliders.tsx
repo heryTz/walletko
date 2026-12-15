@@ -1,9 +1,12 @@
 import { Lock, LockOpen } from "lucide-react";
 import { useRef, useState } from "react";
-import type { AllocationEntry } from "src/shared/components/allocation-disc";
 import { Button } from "src/shared/ui/button";
 import { Input } from "src/shared/ui/input";
 import { Slider } from "src/shared/ui/slider";
+
+export type AllocationEntry = { id: string; percentage: number };
+
+export type ModalAllocation = { id: string; name: string; percentage: number };
 
 export type AllocationSlidersEntry = AllocationEntry & { name: string };
 

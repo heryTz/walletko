@@ -104,8 +104,11 @@ describe("pots page", () => {
     const { user } = await renderPotsPage([general, savings, travel], []);
 
     await user.click(await screen.findByRole("button", { name: "Add rule" }));
+    await user.click(await screen.findByRole("button", { name: "Add pot" }));
     await user.click(
-      await screen.findByRole("button", { name: "Split across all pots" }),
+      await screen.findByRole("option", {
+        name: "Split evenly across all pots",
+      }),
     );
     await user.click(screen.getByRole("button", { name: "Save rule" }));
 
@@ -169,8 +172,11 @@ describe("pots page", () => {
     );
     await user.click(screen.getByRole("button", { name: "Income tags" }));
     await user.click(await screen.findByRole("option", { name: "bonus" }));
+    await user.click(screen.getByRole("button", { name: "Add pot" }));
     await user.click(
-      screen.getByRole("button", { name: "Split across all pots" }),
+      await screen.findByRole("option", {
+        name: "Split evenly across all pots",
+      }),
     );
     await user.click(screen.getByRole("button", { name: "Save rule" }));
 
@@ -192,6 +198,9 @@ describe("pots page", () => {
       await screen.findByPlaceholderText("e.g. Salary"),
       "salary",
     );
+    await user.click(
+      screen.getByRole("button", { name: "Test with an income" }),
+    );
     await user.type(
       screen.getByRole("textbox", { name: "Sample income name" }),
       "March salary",
@@ -204,5 +213,34 @@ describe("pots page", () => {
         sample: { name: "March salary", tagIds: [] },
       },
     });
+  });
+
+  it("adds a rule pouring a typed percentage into a pot, the rest passing on", async () => {
+    vi.mocked(addAllocationRuleFn).mockResolvedValue({ id: "rule-new" });
+    const { user } = await renderPotsPage([general, savings], []);
+
+    await user.click(await screen.findByRole("button", { name: "Add rule" }));
+    await user.click(await screen.findByRole("button", { name: "Add pot" }));
+    await user.click(await screen.findByRole("option", { name: /Savings/ }));
+    await user.type(
+      screen.getByRole("spinbutton", { name: "Savings percentage" }),
+      "30",
+    );
+
+    expect(
+      screen.getByLabelText("Passes on to the next rule"),
+    ).toHaveTextContent("70%");
+
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+
+    await vi.waitFor(() =>
+      expect(addAllocationRuleFn).toHaveBeenCalledWith({
+        data: {
+          criteria: { nameContains: "", tagIds: [] },
+          kind: "percentage",
+          pours: [{ potId: "pot-savings", value: 30 }],
+        },
+      }),
+    );
   });
 });

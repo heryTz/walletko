@@ -8,14 +8,14 @@ import {
 import { useDebouncedValue } from "src/shared/hooks/use-debounced-value";
 import { Combobox, type ComboboxOption } from "src/shared/ui/combobox";
 import { Input } from "src/shared/ui/input";
-import { Label } from "src/shared/ui/label";
 
 type Props = {
+  id?: string;
   criteria: CriteriaTestInput["criteria"];
   tagOptions: ComboboxOption[];
 };
 
-export function CriteriaTester({ criteria, tagOptions }: Props) {
+export function CriteriaTester({ id, criteria, tagOptions }: Props) {
   const [name, setName] = useState("");
   const [tags, setTags] = useState<ComboboxOption[]>([]);
   const debounced = useDebouncedValue(
@@ -64,8 +64,7 @@ export function CriteriaTester({ criteria, tagOptions }: Props) {
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-dashed p-3">
-      <Label>Test with an income</Label>
+    <div id={id} className="space-y-2 rounded-lg border border-dashed p-3">
       <div className="grid gap-2 sm:grid-cols-2">
         <Input
           aria-label="Sample income name"
