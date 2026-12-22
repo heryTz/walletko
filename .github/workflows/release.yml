@@ -119,17 +119,6 @@ jobs:
             APP_VERSION=${{ needs.release-please.outputs.version }}
             APP_RELEASE_DATE=${{ steps.meta.outputs.date }}
 
-      - name: Build and push finance-to-walletko
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/finance-to-walletko/Dockerfile
-          target: runner
-          push: true
-          tags: |
-            herytz/finance-to-walletko:${{ needs.release-please.outputs.version }}
-            herytz/finance-to-walletko:latest
-
   snapshot:
     name: Publish snapshot image
     runs-on: ubuntu-latest
