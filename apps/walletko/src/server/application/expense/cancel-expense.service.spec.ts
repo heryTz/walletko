@@ -36,7 +36,7 @@ const savedLines = (
 ) =>
   cancellationRepo.save.mock.calls[0][0].data.lines.map((l) => ({
     potId: l.potId.value,
-    amount: l.amount.rawCents,
+    amount: l.amount.cents,
   }));
 
 const archived = () => new Datetime("2026-02-01");

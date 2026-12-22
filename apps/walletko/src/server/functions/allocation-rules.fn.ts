@@ -32,8 +32,7 @@ export const listAllocationRulesFn = createServerFn({ method: "GET" })
       kind: rule.data.kind,
       pours: rule.data.pours.map((pour) => ({
         potId: pour.potId.value,
-        value:
-          "percentage" in pour ? pour.percentage.value : pour.amount.rawCents,
+        value: "percentage" in pour ? pour.percentage.value : pour.amount.cents,
       })),
     }));
   });

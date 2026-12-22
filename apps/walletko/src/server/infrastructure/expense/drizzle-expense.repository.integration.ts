@@ -69,13 +69,13 @@ describe("DrizzleExpenseRepository", () => {
     );
 
     expect(found?.data.name.value).toBe("Car");
-    expect(found?.data.amount.rawCents).toBe(7500);
+    expect(found?.data.amount.cents).toBe(7500);
     expect(found?.data.userId.value).toBe(userId);
     expect(found?.data.createdAt.value).toEqual(new Date("2026-03-01"));
     expect(
       found?.data.allocations.map((a) => ({
         potId: a.data.potId.value,
-        amount: a.data.amount.rawCents,
+        amount: a.data.amount.cents,
       })),
     ).toEqual([{ potId: pot.id, amount: 7500 }]);
     expect(found?.data.tags.map((t) => t.data.name.value)).toEqual([
@@ -121,7 +121,7 @@ describe("DrizzleExpenseRepository", () => {
       expect(found?.data.tags.map((t) => t.data.name.value)).toEqual([
         "commute",
       ]);
-      expect(found?.data.amount.rawCents).toBe(7500);
+      expect(found?.data.amount.cents).toBe(7500);
     });
 
     it("removes every tag when updated with none", async () => {

@@ -30,7 +30,7 @@ export class DrizzleIncomeRepository implements IncomeRepository {
         id: d.id.value,
         type: "income",
         name: d.name.value,
-        amount: d.amount.rawCents,
+        amount: d.amount.cents,
         userId: d.userId.value,
         createdAt: d.createdAt.value,
       });
@@ -40,7 +40,7 @@ export class DrizzleIncomeRepository implements IncomeRepository {
           id: a.data.id.value,
           transactionId: d.id.value,
           potId: a.data.potId.value,
-          amount: a.data.amount.rawCents,
+          amount: a.data.amount.cents,
           createdAt: a.data.createdAt.value,
         })),
       );

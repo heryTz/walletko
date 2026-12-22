@@ -19,7 +19,7 @@ export class DrizzlePotTransferRepository implements PotTransferRepository {
         id: d.id.value,
         type: "transfer",
         name: d.name.value,
-        amount: d.amount.rawCents,
+        amount: d.amount.cents,
         userId: d.userId.value,
         createdAt: d.createdAt.value,
       });
@@ -28,7 +28,7 @@ export class DrizzlePotTransferRepository implements PotTransferRepository {
         id: createId(),
         transactionId: d.id.value,
         potId: d.fromPotId.value,
-        amount: d.amount.rawCents,
+        amount: d.amount.cents,
         createdAt: d.createdAt.value,
       });
 
@@ -38,7 +38,7 @@ export class DrizzlePotTransferRepository implements PotTransferRepository {
             id: createId(),
             transactionId: d.id.value,
             potId: t.potId.value,
-            amount: t.amount.rawCents,
+            amount: t.amount.cents,
             createdAt: d.createdAt.value,
           })),
         );

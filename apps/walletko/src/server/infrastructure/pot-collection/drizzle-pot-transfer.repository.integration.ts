@@ -95,7 +95,7 @@ describe("DrizzlePotTransferRepository", () => {
 
     const snapshots = await potRepo.findSnapshot(userId);
     const balances = Object.fromEntries(
-      snapshots.map((s) => [s.data.pot.data.id.value, s.data.balance.rawCents]),
+      snapshots.map((s) => [s.data.pot.data.id.value, s.data.balance.cents]),
     );
     expect(balances).toEqual({
       [from.data.id.value]: 7500,

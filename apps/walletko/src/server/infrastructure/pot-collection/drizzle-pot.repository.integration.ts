@@ -173,10 +173,7 @@ describe("DrizzlePotRepository", () => {
       const snapshots = await repo.findSnapshot(userId);
 
       const balances = Object.fromEntries(
-        snapshots.map((s) => [
-          s.data.pot.data.id.value,
-          s.data.balance.rawCents,
-        ]),
+        snapshots.map((s) => [s.data.pot.data.id.value, s.data.balance.cents]),
       );
       expect(balances).toEqual({
         [pot.data.id.value]: 6000,
@@ -194,7 +191,7 @@ describe("DrizzlePotRepository", () => {
       const [snapshot] = await repo.findSnapshot(userId);
 
       expect(snapshot.data.pot.data.name.value).toBe("Empty");
-      expect(snapshot.data.balance.rawCents).toBe(0);
+      expect(snapshot.data.balance.cents).toBe(0);
     });
 
     it("excludes archived pots and other users' pots", async () => {

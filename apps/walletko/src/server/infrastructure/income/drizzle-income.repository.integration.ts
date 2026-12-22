@@ -64,7 +64,7 @@ describe("DrizzleIncomeRepository", () => {
       );
 
       expect(found?.data.name.value).toBe("Salary");
-      expect(found?.data.amount.rawCents).toBe(10000);
+      expect(found?.data.amount.cents).toBe(10000);
       expect(found?.data.userId.value).toBe(userId);
       expect(found?.data.createdAt.value).toEqual(
         new Date("2026-03-01T10:00:00.000Z"),
@@ -72,7 +72,7 @@ describe("DrizzleIncomeRepository", () => {
       expect(
         found?.data.allocations.map((a) => ({
           potId: a.data.potId.value,
-          amount: a.data.amount.rawCents,
+          amount: a.data.amount.cents,
         })),
       ).toEqual([{ potId: pot.id, amount: 10000 }]);
       expect(found?.data.tags.map((t) => t.data.name.value)).toEqual(["work"]);
@@ -126,7 +126,7 @@ describe("DrizzleIncomeRepository", () => {
         new Date("2026-04-01T00:00:00.000Z"),
       );
       expect(found?.data.tags.map((t) => t.data.name.value)).toEqual(["extra"]);
-      expect(found?.data.amount.rawCents).toBe(10000);
+      expect(found?.data.amount.cents).toBe(10000);
     });
 
     it("leaves another user's income untouched", async () => {

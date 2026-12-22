@@ -118,12 +118,12 @@ describe("ArchivePotService", () => {
       expect(transferRepo.save).toHaveBeenCalledTimes(1);
       const [transfer] = transferRepo.save.mock.calls[0];
       expect(transfer.data.fromPotId.isEqual(pot2.data.id)).toBe(true);
-      expect(transfer.data.amount.rawCents).toBe(5000);
+      expect(transfer.data.amount.cents).toBe(5000);
       expect(transfer.data.targets).toHaveLength(1);
       expect(transfer.data.targets[0].potId.isEqual(defaultPot.data.id)).toBe(
         true,
       );
-      expect(transfer.data.targets[0].amount.rawCents).toBe(5000);
+      expect(transfer.data.targets[0].amount.cents).toBe(5000);
       expect(savedPot(pot2.data.id)?.data.archivedAt).not.toBeNull();
     });
 

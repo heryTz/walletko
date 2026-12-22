@@ -20,7 +20,7 @@ export class DrizzleExpenseCancellationRepository
         id: d.id.value,
         type: "expense_cancellation",
         name: d.name.value,
-        amount: d.amount.rawCents,
+        amount: d.amount.cents,
         userId: d.userId.value,
         createdAt: d.createdAt.value,
         cancelsTransactionId: d.cancelsTransactionId.value,
@@ -32,7 +32,7 @@ export class DrizzleExpenseCancellationRepository
             id: createId(),
             transactionId: d.id.value,
             potId: line.potId.value,
-            amount: line.amount.rawCents,
+            amount: line.amount.cents,
             createdAt: d.createdAt.value,
           })),
         );

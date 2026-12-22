@@ -121,9 +121,7 @@ export class DrizzleAllocationPipeRepository
             potId: pour.potId.value,
             position,
             value:
-              "percentage" in pour
-                ? pour.percentage.value
-                : pour.amount.rawCents,
+              "percentage" in pour ? pour.percentage.value : pour.amount.cents,
           }));
         }),
       );

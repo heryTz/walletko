@@ -29,7 +29,7 @@ export class CreatePotTransferService {
     }
 
     const amount = new Money(cmd.amount);
-    if (amount.rawCents === 0) {
+    if (amount.cents === 0) {
       throw new Error("Transfer amount must be greater than zero");
     }
 

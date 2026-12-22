@@ -33,7 +33,7 @@ export class ArchivePotService {
     const snapshot = snapshots.find((s) => s.data.pot.data.id.isEqual(potId));
     if (!snapshot) throw new Error("Pot not found in snapshots");
 
-    const balanceCents = snapshot.data.balance.rawCents;
+    const balanceCents = snapshot.data.balance.cents;
 
     if (balanceCents > 0) {
       if (!cmd.toPotId) {

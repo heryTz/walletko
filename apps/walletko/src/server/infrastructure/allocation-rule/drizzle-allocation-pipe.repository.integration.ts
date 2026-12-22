@@ -19,7 +19,7 @@ const describePipe = (pipe: AllocationPipe) =>
       kind,
       pours: pours.map((p) => ({
         potId: p.potId.value,
-        value: "percentage" in p ? p.percentage.value : p.amount.rawCents,
+        value: "percentage" in p ? p.percentage.value : p.amount.cents,
       })),
     };
   });

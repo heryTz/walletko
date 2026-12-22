@@ -4,31 +4,27 @@ import type { Percentage } from "./percentage";
 
 // Cents system allow us to have deterministic amount, without floating issue
 export class Money {
-  constructor(private readonly cents: number) {
+  constructor(readonly cents: number) {
     if (!Number.isSafeInteger(cents) || cents < 0) {
       throw new Error("Money must be a non-negative integer number of cents");
     }
   }
 
-  get rawCents() {
-    return this.cents;
-  }
-
   add(other: Money) {
-    return new Money(this.cents + other.rawCents);
+    return new Money(this.cents + other.cents);
   }
 
   isLessThan(other: Money) {
-    return this.cents < other.rawCents;
+    return this.cents < other.cents;
   }
 
   isLessOrEqualThan(other: Money) {
-    return this.cents <= other.rawCents;
+    return this.cents <= other.cents;
   }
 
   substract(other: Money) {
     if (this.isLessThan(other)) throw new Error("Insufficient balance");
-    return new Money(this.cents - other.rawCents);
+    return new Money(this.cents - other.cents);
   }
 
   percentOf(percentage: Percentage) {

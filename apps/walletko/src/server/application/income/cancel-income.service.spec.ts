@@ -87,7 +87,7 @@ describe("CancelIncomeService", () => {
       const [saved] = cancellationRepo.save.mock.calls[0];
       expect(saved.data.cancelsTransactionId.value).toBe(income.data.id.value);
       const lines = saved.data.lines
-        .map((l) => ({ potId: l.potId.value, amount: l.amount.rawCents }))
+        .map((l) => ({ potId: l.potId.value, amount: l.amount.cents }))
         .sort((a, b) => a.potId.localeCompare(b.potId));
       const expected = [
         { potId: potA.data.id.value, amount: 5000 },

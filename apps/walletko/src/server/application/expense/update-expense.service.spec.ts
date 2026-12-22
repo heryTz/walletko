@@ -52,7 +52,7 @@ describe("UpdateExpenseService", () => {
     });
 
     const [updated] = expenseRepo.update.mock.calls[0];
-    expect(updated.data.amount.rawCents).toBe(100000);
+    expect(updated.data.amount.cents).toBe(100000);
   });
 
   it("commits the unit of work", async () => {

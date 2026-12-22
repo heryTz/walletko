@@ -41,7 +41,7 @@ describe("ReceiveIncomeService", () => {
 
     const [saved] = incomeRepo.save.mock.calls[0];
     expect(saved.data.name.value).toBe("Mission");
-    expect(saved.data.amount.rawCents).toBe(10000);
+    expect(saved.data.amount.cents).toBe(10000);
     expect(saved.data.userId.value).toBe(userId);
     expect(saved.data.tags.map((t) => t.data.name.value)).toEqual(["tag"]);
   });
@@ -57,7 +57,7 @@ describe("ReceiveIncomeService", () => {
     const [saved] = incomeRepo.save.mock.calls[0];
     const allocated = saved.data.allocations.map((a) => ({
       potId: a.data.potId.value,
-      cents: a.data.amount.rawCents,
+      cents: a.data.amount.cents,
     }));
     expect(allocated).toEqual(
       expect.arrayContaining([

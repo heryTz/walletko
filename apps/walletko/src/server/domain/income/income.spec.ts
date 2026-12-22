@@ -29,7 +29,7 @@ const receive = (params: {
 
 const amountOf = (income: Income, pot: Pot) =>
   income.data.allocations.find((a) => a.data.potId.isEqual(pot.data.id))?.data
-    .amount.rawCents;
+    .amount.cents;
 
 describe("income", () => {
   describe("when there are no allocation rules", () => {
@@ -237,7 +237,7 @@ describe("income", () => {
     });
 
     const allocatedCents = income.data.allocations.reduce(
-      (acc, cur) => acc + cur.data.amount.rawCents,
+      (acc, cur) => acc + cur.data.amount.cents,
       0,
     );
     expect(allocatedCents).toBe(99);
@@ -293,8 +293,8 @@ describe("income", () => {
       tags: [],
     });
 
-    expect(income.data.amount.rawCents).toBe(50000);
+    expect(income.data.amount.cents).toBe(50000);
     expect(income.data.allocations.length).toBe(1);
-    expect(income.data.allocations[0].data.amount.rawCents).toBe(50000);
+    expect(income.data.allocations[0].data.amount.cents).toBe(50000);
   });
 });

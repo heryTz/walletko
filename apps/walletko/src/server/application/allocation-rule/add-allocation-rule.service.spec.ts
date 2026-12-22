@@ -60,7 +60,7 @@ describe("AddAllocationRuleService", () => {
     expect(
       added?.data.pours.map((p) => ({
         potId: p.potId.value,
-        cents: "amount" in p ? p.amount.rawCents : null,
+        cents: "amount" in p ? p.amount.cents : null,
       })),
     ).toEqual([
       { potId: rent.data.id.value, cents: 60000 },

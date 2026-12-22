@@ -51,7 +51,7 @@ describe("CreatePotTransferService", () => {
     expect(transfer.data.fromPotId.isEqual(from.data.id)).toBe(true);
     expect(transfer.data.targets).toHaveLength(1);
     expect(transfer.data.targets[0].potId.isEqual(to.data.id)).toBe(true);
-    expect(transfer.data.targets[0].amount.rawCents).toBe(20000);
+    expect(transfer.data.targets[0].amount.cents).toBe(20000);
   });
 
   it("allows transferring the exact balance", async () => {
@@ -70,7 +70,7 @@ describe("CreatePotTransferService", () => {
     });
 
     const [transfer] = transferRepo.save.mock.calls[0];
-    expect(transfer.data.amount.rawCents).toBe(5000);
+    expect(transfer.data.amount.cents).toBe(5000);
   });
 
   it("commits the unit of work", async () => {

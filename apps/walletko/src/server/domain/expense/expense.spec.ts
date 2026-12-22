@@ -75,8 +75,8 @@ describe("expense", () => {
       tags: [],
       userId,
     });
-    expect(expense.data.amount.rawCents).toBe(10000);
-    expect(expense.data.allocations[0].data.amount.rawCents).toBe(10000);
+    expect(expense.data.amount.cents).toBe(10000);
+    expect(expense.data.allocations[0].data.amount.cents).toBe(10000);
   });
 
   it("adds up the selected pots to the cent", () => {
@@ -91,6 +91,6 @@ describe("expense", () => {
       tags: [],
       userId,
     });
-    expect(expense.data.amount.rawCents).toBe(142);
+    expect(expense.data.amount.cents).toBe(142);
   });
 });

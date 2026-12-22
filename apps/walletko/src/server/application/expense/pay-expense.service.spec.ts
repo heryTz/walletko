@@ -37,7 +37,7 @@ describe("PayExpenseService", () => {
     expect(
       saved.data.allocations.map((a) => ({
         potId: a.data.potId.value,
-        amount: a.data.amount.rawCents,
+        amount: a.data.amount.cents,
       })),
     ).toEqual([{ potId, amount: 1000 }]);
   });

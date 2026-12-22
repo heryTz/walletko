@@ -54,7 +54,7 @@ describe("UpdateIncomeService", () => {
     });
 
     const [updated] = incomeRepo.update.mock.calls[0];
-    expect(updated.data.amount.rawCents).toBe(30000);
+    expect(updated.data.amount.cents).toBe(30000);
   });
 
   it("commits the unit of work", async () => {

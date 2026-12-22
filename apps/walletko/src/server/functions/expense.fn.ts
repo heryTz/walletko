@@ -72,7 +72,7 @@ export const getExpenseFn = createServerFn({ method: "GET" })
     return {
       id: d.id.value,
       name: d.name.value,
-      amount: d.amount.rawCents,
+      amount: d.amount.cents,
       createdAt: d.createdAt.value,
       tags: d.tags.map((t) => ({
         id: t.data.id.value,
@@ -80,7 +80,7 @@ export const getExpenseFn = createServerFn({ method: "GET" })
       })),
       allocations: d.allocations.map((a) => ({
         potId: a.data.potId.value,
-        amount: a.data.amount.rawCents,
+        amount: a.data.amount.cents,
       })),
     };
   });
