@@ -32,8 +32,7 @@ export const listAllocationRulesFn = createServerFn({ method: "GET" })
       kind: rule.data.kind,
       pours: rule.data.pours.map((pour) => ({
         potId: pour.potId.value,
-        value:
-          "percentage" in pour ? pour.percentage.value : pour.amount.rawCents,
+        value: "percentage" in pour ? pour.percentage.value : pour.amount.cents,
       })),
     }));
   });
@@ -48,15 +47,13 @@ const allocationRuleSchema = z
     criteria: criteriaSchema,
     kind: z.enum(["percentage", "fixed"]),
     pours: z
-      .array(z.object({ potId: z.string(), value: z.number().min(0) }))
+      .array(z.object({ potId: z.string(), value: z.number().int().min(0) }))
       .min(1),
   })
   .refine(
     (d) =>
-      d.kind === "fixed" ||
-      (d.pours.every((p) => Number.isInteger(p.value)) &&
-        d.pours.reduce((s, p) => s + p.value, 0) <= 100),
-    { message: "Percentages must be whole numbers totalling at most 100" },
+      d.kind === "fixed" || d.pours.reduce((s, p) => s + p.value, 0) <= 100,
+    { message: "Percentages cannot total more than 100" },
   );
 
 export const addAllocationRuleFn = createServerFn({ method: "POST" })

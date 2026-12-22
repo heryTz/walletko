@@ -83,7 +83,7 @@ export class DrizzleAllocationPipeRepository
       kind,
       pours: pours.map((p) => ({
         potId: new Id(p.potId),
-        amount: Money.fromCents(p.value),
+        amount: new Money(p.value),
       })),
     });
   }
@@ -121,9 +121,7 @@ export class DrizzleAllocationPipeRepository
             potId: pour.potId.value,
             position,
             value:
-              "percentage" in pour
-                ? pour.percentage.value
-                : pour.amount.rawCents,
+              "percentage" in pour ? pour.percentage.value : pour.amount.cents,
           }));
         }),
       );

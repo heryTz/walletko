@@ -60,13 +60,13 @@ describe("CancelIncomeService", () => {
     const potB = makePot({ name: new Name("Pot 2") });
     const income = makeIncome({
       allocations: [
-        makePotAllocation({ potId: potA.data.id, amount: new Money(50) }),
-        makePotAllocation({ potId: potB.data.id, amount: new Money(25) }),
+        makePotAllocation({ potId: potA.data.id, amount: new Money(5000) }),
+        makePotAllocation({ potId: potB.data.id, amount: new Money(2500) }),
       ],
     });
     const snapshots = [
-      makePotSnapshot({ pot: potA, balance: new Money(50) }),
-      makePotSnapshot({ pot: potB, balance: new Money(25) }),
+      makePotSnapshot({ pot: potA, balance: new Money(5000) }),
+      makePotSnapshot({ pot: potB, balance: new Money(2500) }),
     ];
 
     it("marks the income canceled", async () => {
@@ -87,7 +87,7 @@ describe("CancelIncomeService", () => {
       const [saved] = cancellationRepo.save.mock.calls[0];
       expect(saved.data.cancelsTransactionId.value).toBe(income.data.id.value);
       const lines = saved.data.lines
-        .map((l) => ({ potId: l.potId.value, amount: l.amount.rawCents }))
+        .map((l) => ({ potId: l.potId.value, amount: l.amount.cents }))
         .sort((a, b) => a.potId.localeCompare(b.potId));
       const expected = [
         { potId: potA.data.id.value, amount: 5000 },
@@ -109,12 +109,12 @@ describe("CancelIncomeService", () => {
     const pot = makePot({});
     const income = makeIncome({
       allocations: [
-        makePotAllocation({ potId: pot.data.id, amount: new Money(50) }),
+        makePotAllocation({ potId: pot.data.id, amount: new Money(5000) }),
       ],
     });
     const { incomeRepo, service } = setup({
       income,
-      snapshots: [makePotSnapshot({ pot, balance: new Money(50) })],
+      snapshots: [makePotSnapshot({ pot, balance: new Money(5000) })],
     });
 
     await service.execute({ incomeId: income.data.id.value, userId });
@@ -126,12 +126,12 @@ describe("CancelIncomeService", () => {
     const pot = makePot({ name: new Name("Groceries") });
     const income = makeIncome({
       allocations: [
-        makePotAllocation({ potId: pot.data.id, amount: new Money(50) }),
+        makePotAllocation({ potId: pot.data.id, amount: new Money(5000) }),
       ],
     });
     const { incomeRepo, cancellationRepo, uow, service } = setup({
       income,
-      snapshots: [makePotSnapshot({ pot, balance: Money.fromCents(800) })],
+      snapshots: [makePotSnapshot({ pot, balance: new Money(800) })],
     });
 
     const promise = service.execute({ incomeId: income.data.id.value, userId });
@@ -153,16 +153,16 @@ describe("CancelIncomeService", () => {
     });
     const income = makeIncome({
       allocations: [
-        makePotAllocation({ potId: livePot.data.id, amount: new Money(50) }),
+        makePotAllocation({ potId: livePot.data.id, amount: new Money(5000) }),
         makePotAllocation({
           potId: archivedPot.data.id,
-          amount: new Money(25),
+          amount: new Money(2500),
         }),
       ],
     });
     const { incomeRepo, cancellationRepo, service } = setup({
       income,
-      snapshots: [makePotSnapshot({ pot: livePot, balance: new Money(50) })],
+      snapshots: [makePotSnapshot({ pot: livePot, balance: new Money(5000) })],
       pots: [livePot, archivedPot],
     });
 

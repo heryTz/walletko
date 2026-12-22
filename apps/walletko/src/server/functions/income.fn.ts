@@ -19,7 +19,7 @@ import { z } from "zod";
 
 const receiveIncomeSchema = z.object({
   name: z.string().trim().min(1),
-  amount: z.number().positive(),
+  amount: z.number().int().positive(),
   tags: z.array(
     z.object({ id: z.string().nullable(), name: z.string().trim().min(1) }),
   ),
@@ -70,7 +70,7 @@ export const getIncomeFn = createServerFn({ method: "GET" })
     return {
       id: d.id.value,
       name: d.name.value,
-      amount: d.amount.rawCents,
+      amount: d.amount.cents,
       createdAt: d.createdAt.value,
       tags: d.tags.map((t) => ({
         id: t.data.id.value,

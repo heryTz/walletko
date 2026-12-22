@@ -10,7 +10,7 @@ import { mockPort } from "tests/helpers/mock-port";
 const userId = Id.generate().value;
 
 const setup = () => {
-  const snapshot = makePotSnapshot({ balance: new Money(20) });
+  const snapshot = makePotSnapshot({ balance: new Money(2000) });
   const potRepo = mockPort<PotRepository>();
   const expenseRepo = mockPort<ExpenseRepository>();
   const uow = mockPort<UnitOfWork>();
@@ -25,7 +25,7 @@ describe("PayExpenseService", () => {
 
     await service.execute({
       name: "Car",
-      drawFrom: [{ potId, amount: 10 }],
+      drawFrom: [{ potId, amount: 1000 }],
       tags: [{ id: Id.generate().value, name: "tag1" }],
       userId,
     });
@@ -37,7 +37,7 @@ describe("PayExpenseService", () => {
     expect(
       saved.data.allocations.map((a) => ({
         potId: a.data.potId.value,
-        amount: a.data.amount.rawCents,
+        amount: a.data.amount.cents,
       })),
     ).toEqual([{ potId, amount: 1000 }]);
   });
@@ -47,7 +47,7 @@ describe("PayExpenseService", () => {
 
     const result = await service.execute({
       name: "Car",
-      drawFrom: [{ potId, amount: 10 }],
+      drawFrom: [{ potId, amount: 1000 }],
       tags: [],
       userId,
     });
@@ -61,7 +61,7 @@ describe("PayExpenseService", () => {
 
     await service.execute({
       name: "Car",
-      drawFrom: [{ potId, amount: 10 }],
+      drawFrom: [{ potId, amount: 1000 }],
       tags: [],
       userId,
     });
@@ -85,7 +85,7 @@ describe("PayExpenseService", () => {
     await expect(
       service.execute({
         name: "Car",
-        drawFrom: [{ potId, amount: 30 }],
+        drawFrom: [{ potId, amount: 3000 }],
         tags: [],
         userId,
       }),

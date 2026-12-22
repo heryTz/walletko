@@ -19,7 +19,7 @@ const setup = (balances: { pot: Pot; cents: number }[] = []) => {
   const uow = mockPort<UnitOfWork>();
   potRepo.findSnapshot.mockResolvedValue(
     balances.map(({ pot, cents }) =>
-      makePotSnapshot({ pot, balance: Money.fromCents(cents) }),
+      makePotSnapshot({ pot, balance: new Money(cents) }),
     ),
   );
   const service = new CreatePotTransferService({ potRepo, transferRepo, uow });
@@ -38,7 +38,7 @@ describe("CreatePotTransferService", () => {
     await service.execute({
       fromPotId: from.data.id.value,
       toPotId: to.data.id.value,
-      amount: 200,
+      amount: 20000,
       userId,
     });
 
@@ -51,7 +51,7 @@ describe("CreatePotTransferService", () => {
     expect(transfer.data.fromPotId.isEqual(from.data.id)).toBe(true);
     expect(transfer.data.targets).toHaveLength(1);
     expect(transfer.data.targets[0].potId.isEqual(to.data.id)).toBe(true);
-    expect(transfer.data.targets[0].amount.rawCents).toBe(20000);
+    expect(transfer.data.targets[0].amount.cents).toBe(20000);
   });
 
   it("allows transferring the exact balance", async () => {
@@ -65,12 +65,12 @@ describe("CreatePotTransferService", () => {
     await service.execute({
       fromPotId: from.data.id.value,
       toPotId: to.data.id.value,
-      amount: 50,
+      amount: 5000,
       userId,
     });
 
     const [transfer] = transferRepo.save.mock.calls[0];
-    expect(transfer.data.amount.rawCents).toBe(5000);
+    expect(transfer.data.amount.cents).toBe(5000);
   });
 
   it("commits the unit of work", async () => {
@@ -84,7 +84,7 @@ describe("CreatePotTransferService", () => {
     await service.execute({
       fromPotId: from.data.id.value,
       toPotId: to.data.id.value,
-      amount: 50,
+      amount: 5000,
       userId,
     });
 
@@ -100,7 +100,7 @@ describe("CreatePotTransferService", () => {
         service.execute({
           fromPotId: potId,
           toPotId: potId,
-          amount: 50,
+          amount: 5000,
           userId,
         }),
       ).rejects.toThrow("Cannot transfer to the same pot");
@@ -134,7 +134,7 @@ describe("CreatePotTransferService", () => {
         service.execute({
           fromPotId: Id.generate().value,
           toPotId: pot.data.id.value,
-          amount: 50,
+          amount: 5000,
           userId,
         }),
       ).rejects.toThrow("Source pot not found");
@@ -149,7 +149,7 @@ describe("CreatePotTransferService", () => {
         service.execute({
           fromPotId: pot.data.id.value,
           toPotId: Id.generate().value,
-          amount: 50,
+          amount: 5000,
           userId,
         }),
       ).rejects.toThrow("Destination pot not found");
@@ -168,7 +168,7 @@ describe("CreatePotTransferService", () => {
         service.execute({
           fromPotId: from.data.id.value,
           toPotId: to.data.id.value,
-          amount: 100,
+          amount: 10000,
           userId,
         }),
       ).rejects.toThrow("Insufficient balance");

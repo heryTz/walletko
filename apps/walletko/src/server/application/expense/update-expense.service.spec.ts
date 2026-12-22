@@ -11,7 +11,7 @@ const userId = Id.generate().value;
 const setup = () => {
   const expense = makeExpense({
     userId: new Id(userId),
-    amount: new Money(1000),
+    amount: new Money(100000),
   });
   const expenseRepo = mockPort<ExpenseRepository>();
   const uow = mockPort<UnitOfWork>();
@@ -52,7 +52,7 @@ describe("UpdateExpenseService", () => {
     });
 
     const [updated] = expenseRepo.update.mock.calls[0];
-    expect(updated.data.amount.rawCents).toBe(100000);
+    expect(updated.data.amount.cents).toBe(100000);
   });
 
   it("commits the unit of work", async () => {

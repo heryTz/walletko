@@ -10,7 +10,7 @@ export function makeIncome(
   return new Income({
     id: Id.generate(),
     name: new Name("Default"),
-    amount: new Money(1000),
+    amount: new Money(100000),
     userId: Id.generate(),
     createdAt: new Datetime("2026-01-01"),
     updatedAt: null,

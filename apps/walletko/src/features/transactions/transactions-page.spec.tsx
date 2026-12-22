@@ -1,7 +1,13 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { TransactionDTO } from "src/server/contracts/transaction";
+import { payExpenseFn } from "src/server/functions/expense.fn";
+import { receiveIncomeFn } from "src/server/functions/income.fn";
+import { listPotsFn } from "src/server/functions/pots.fn";
 import { listTagsFn } from "src/server/functions/tags.fn";
-import { listTransactionsFn } from "src/server/functions/transactions.fn";
+import {
+  listTransactionsFn,
+  searchNameSuggestionsFn,
+} from "src/server/functions/transactions.fn";
 import { renderRoute } from "tests/helpers/render-route";
 
 type ListResult = Awaited<ReturnType<typeof listTransactionsFn>>;
@@ -153,5 +159,83 @@ describe("transactions page", () => {
     );
     expect(searchBox).toHaveValue("");
     expect(screen.queryByText("search:")).not.toBeInTheDocument();
+  });
+
+  it("sends the typed income amount as exact cents", async () => {
+    vi.mocked(listTagsFn).mockResolvedValue([]);
+    vi.mocked(listTransactionsFn).mockResolvedValue(makeList([]));
+    vi.mocked(searchNameSuggestionsFn).mockResolvedValue([]);
+    vi.mocked(receiveIncomeFn).mockResolvedValue({ id: "income-1" });
+    const { user } = await renderRoute("/transactions");
+
+    const [add] = await screen.findAllByRole("button", { name: "Add" });
+    await user.click(add);
+    await user.click(await screen.findByRole("menuitem", { name: "Income" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByPlaceholderText(/^e\.g\./), "Mission");
+    const amount = within(dialog).getByRole("spinbutton");
+    const submit = within(dialog).getByRole("button", { name: "Add Income" });
+
+    await user.type(amount, "1.999");
+    await user.click(submit);
+    expect(
+      await screen.findByText("Enter an amount with at most two decimals."),
+    ).toBeInTheDocument();
+    expect(receiveIncomeFn).not.toHaveBeenCalled();
+
+    await user.clear(amount);
+    await user.type(amount, "0.29");
+    await user.click(submit);
+    await waitFor(() => expect(receiveIncomeFn).toHaveBeenCalled());
+    expect(vi.mocked(receiveIncomeFn).mock.calls[0][0]).toMatchObject({
+      data: { name: "Mission", amount: 29 },
+    });
+  });
+
+  it("sends the typed expense amounts as exact cents", async () => {
+    vi.mocked(listTagsFn).mockResolvedValue([]);
+    vi.mocked(listTransactionsFn).mockResolvedValue(makeList([]));
+    vi.mocked(searchNameSuggestionsFn).mockResolvedValue([]);
+    vi.mocked(payExpenseFn).mockResolvedValue({ id: "expense-1" });
+    vi.mocked(listPotsFn).mockResolvedValue(
+      ["Savings", "Travel"].map((name) => ({
+        id: `pot-${name}`,
+        name,
+        color: "#4fb8b2",
+        isDefault: false,
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+        balance: 113,
+      })),
+    );
+    const { user } = await renderRoute("/transactions");
+
+    const [add] = await screen.findAllByRole("button", { name: "Add" });
+    await user.click(add);
+    await user.click(await screen.findByRole("menuitem", { name: "Expense" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(
+      within(dialog).getByPlaceholderText(/^e\.g\./),
+      "Groceries",
+    );
+    for (const name of [/Savings/, /Travel/]) {
+      await user.click(within(dialog).getByRole("button", { name: "Add pot" }));
+      await user.click(await screen.findByRole("option", { name }));
+    }
+    const [first, second] = within(dialog).getAllByRole("spinbutton");
+    await user.type(first, "1.13");
+    await user.type(second, "0.29");
+
+    await user.click(
+      within(dialog).getByRole("button", { name: "Add Expense" }),
+    );
+    await waitFor(() => expect(payExpenseFn).toHaveBeenCalled());
+    expect(vi.mocked(payExpenseFn).mock.calls[0][0]).toMatchObject({
+      data: {
+        drawFrom: [
+          { potId: "pot-Savings", amount: 113 },
+          { potId: "pot-Travel", amount: 29 },
+        ],
+      },
+    });
   });
 });

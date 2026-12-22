@@ -12,7 +12,7 @@ const userId = Id.generate().value;
 const setup = () => {
   const income = makeIncome({
     name: new Name("Original"),
-    amount: new Money(300),
+    amount: new Money(30000),
     userId: new Id(userId),
   });
   const incomeRepo = mockPort<IncomeRepository>();
@@ -54,7 +54,7 @@ describe("UpdateIncomeService", () => {
     });
 
     const [updated] = incomeRepo.update.mock.calls[0];
-    expect(updated.data.amount.value).toBe(300);
+    expect(updated.data.amount.cents).toBe(30000);
   });
 
   it("commits the unit of work", async () => {

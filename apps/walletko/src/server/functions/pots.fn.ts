@@ -97,7 +97,7 @@ export const getTotalBalanceFn = createServerFn({ method: "GET" })
 const createPotTransferSchema = z.object({
   fromPotId: z.string(),
   toPotId: z.string(),
-  amount: z.number().positive(),
+  amount: z.number().int().positive(),
 });
 
 export const createPotTransferFn = createServerFn({ method: "POST" })

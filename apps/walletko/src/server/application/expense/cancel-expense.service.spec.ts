@@ -36,7 +36,7 @@ const savedLines = (
 ) =>
   cancellationRepo.save.mock.calls[0][0].data.lines.map((l) => ({
     potId: l.potId.value,
-    amount: l.amount.rawCents,
+    amount: l.amount.cents,
   }));
 
 const archived = () => new Datetime("2026-02-01");
@@ -60,8 +60,8 @@ describe("CancelExpenseService", () => {
     const potB = makePot({});
     const expense = makeExpense({
       allocations: [
-        makeExpenseAllocation({ potId: potA.data.id, amount: new Money(50) }),
-        makeExpenseAllocation({ potId: potB.data.id, amount: new Money(25) }),
+        makeExpenseAllocation({ potId: potA.data.id, amount: new Money(5000) }),
+        makeExpenseAllocation({ potId: potB.data.id, amount: new Money(2500) }),
       ],
     });
     const { cancellationRepo, service } = setup({
@@ -100,11 +100,11 @@ describe("CancelExpenseService", () => {
       allocations: [
         makeExpenseAllocation({
           potId: livePot.data.id,
-          amount: new Money(50),
+          amount: new Money(5000),
         }),
         makeExpenseAllocation({
           potId: archivedPot.data.id,
-          amount: new Money(25),
+          amount: new Money(2500),
         }),
       ],
     });
@@ -132,11 +132,11 @@ describe("CancelExpenseService", () => {
       allocations: [
         makeExpenseAllocation({
           potId: archivedA.data.id,
-          amount: new Money(50),
+          amount: new Money(5000),
         }),
         makeExpenseAllocation({
           potId: archivedB.data.id,
-          amount: new Money(25),
+          amount: new Money(2500),
         }),
       ],
     });

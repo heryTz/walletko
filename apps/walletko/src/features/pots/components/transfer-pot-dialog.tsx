@@ -9,6 +9,7 @@ import { dashboardKeys } from "src/features/dashboard/queries";
 import { potsQuery } from "src/features/pots/queries";
 import type { PotWithBalanceDTO } from "src/server/contracts/pot";
 import { createPotTransferFn } from "src/server/functions/pots.fn";
+import { amountSchema } from "src/shared/form/amount-schema";
 import { useAppForm } from "src/shared/form/form-setup";
 import { useFormatError } from "src/shared/lib/use-format-error";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
@@ -42,11 +43,9 @@ const transferPotSchema = z
     fromPotId: z.string().min(1, "Select a source pot."),
     fromPotBalance: z.number().min(0),
     toPotId: z.string().min(1, "Select a destination pot."),
-    amount: z
-      .number({ error: "Enter a valid amount." })
-      .positive("Amount must be greater than zero."),
+    amount: amountSchema,
   })
-  .refine((d) => d.amount <= d.fromPotBalance / 100, {
+  .refine((d) => d.amount <= d.fromPotBalance, {
     message: "Amount exceeds available balance.",
     path: ["amount"],
   });

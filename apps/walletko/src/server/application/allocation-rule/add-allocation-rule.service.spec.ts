@@ -48,8 +48,8 @@ describe("AddAllocationRuleService", () => {
       criteria: everyIncome,
       kind: "fixed",
       pours: [
-        { potId: rent.data.id.value, value: 600 },
-        { potId: savings.data.id.value, value: 100.5 },
+        { potId: rent.data.id.value, value: 60000 },
+        { potId: savings.data.id.value, value: 10050 },
       ],
     });
 
@@ -60,7 +60,7 @@ describe("AddAllocationRuleService", () => {
     expect(
       added?.data.pours.map((p) => ({
         potId: p.potId.value,
-        cents: "amount" in p ? p.amount.rawCents : null,
+        cents: "amount" in p ? p.amount.cents : null,
       })),
     ).toEqual([
       { potId: rent.data.id.value, cents: 60000 },

@@ -24,8 +24,8 @@ describe("allocation rule", () => {
       makeAllocationRule({
         kind: "fixed",
         pours: [
-          [pot, 10],
-          [pot, 20],
+          [pot, 1000],
+          [pot, 2000],
         ],
       }),
     ).toThrow("A pot appears at most once in an allocation rule");
@@ -48,9 +48,9 @@ describe("allocation pipe", () => {
   describe("addRule", () => {
     it("appends the rule at the end of the pipe", () => {
       const pot = makePot({});
-      const first = makeAllocationRule({ kind: "fixed", pours: [[pot, 10]] });
+      const first = makeAllocationRule({ kind: "fixed", pours: [[pot, 1000]] });
       const pipe = makeAllocationPipe([
-        { id: first.data.id, kind: "fixed", pours: [[pot, 10]] },
+        { id: first.data.id, kind: "fixed", pours: [[pot, 1000]] },
       ]);
       const added = makeAllocationRule({
         kind: "percentage",
@@ -68,7 +68,7 @@ describe("allocation pipe", () => {
 
       expect(() =>
         pipe.addRule(
-          makeAllocationRule({ kind: "fixed", pours: [[archived, 10]] }),
+          makeAllocationRule({ kind: "fixed", pours: [[archived, 1000]] }),
           [makePot({})],
           [],
         ),
@@ -83,7 +83,7 @@ describe("allocation pipe", () => {
         pipe.addRule(
           makeAllocationRule({
             kind: "fixed",
-            pours: [[pot, 10]],
+            pours: [[pot, 1000]],
             criteria: { tags: [makeTag()] },
           }),
           [pot],
@@ -99,8 +99,8 @@ describe("allocation pipe", () => {
       const other = makePot({});
       const id = Id.generate();
       const pipe = makeAllocationPipe([
-        { id, kind: "fixed", pours: [[pot, 10]] },
-        { kind: "fixed", pours: [[pot, 20]] },
+        { id, kind: "fixed", pours: [[pot, 1000]] },
+        { kind: "fixed", pours: [[pot, 2000]] },
       ]);
 
       pipe.replaceRule(
@@ -122,7 +122,7 @@ describe("allocation pipe", () => {
 
       expect(() =>
         pipe.replaceRule(
-          makeAllocationRule({ kind: "fixed", pours: [[pot, 10]] }),
+          makeAllocationRule({ kind: "fixed", pours: [[pot, 1000]] }),
           [pot],
           [],
         ),
@@ -136,8 +136,8 @@ describe("allocation pipe", () => {
       const kept = Id.generate();
       const deleted = Id.generate();
       const pipe = makeAllocationPipe([
-        { id: kept, kind: "fixed", pours: [[pot, 10]] },
-        { id: deleted, kind: "fixed", pours: [[pot, 20]] },
+        { id: kept, kind: "fixed", pours: [[pot, 1000]] },
+        { id: deleted, kind: "fixed", pours: [[pot, 2000]] },
       ]);
 
       pipe.deleteRule(deleted);
@@ -161,9 +161,9 @@ describe("allocation pipe", () => {
       const b = Id.generate();
       const c = Id.generate();
       const pipe = makeAllocationPipe([
-        { id: a, kind: "fixed", pours: [[pot, 10]] },
-        { id: b, kind: "fixed", pours: [[pot, 20]] },
-        { id: c, kind: "fixed", pours: [[pot, 30]] },
+        { id: a, kind: "fixed", pours: [[pot, 1000]] },
+        { id: b, kind: "fixed", pours: [[pot, 2000]] },
+        { id: c, kind: "fixed", pours: [[pot, 3000]] },
       ]);
 
       pipe.reorder([c, a, b]);
@@ -176,8 +176,8 @@ describe("allocation pipe", () => {
       const a = Id.generate();
       const b = Id.generate();
       const pipe = makeAllocationPipe([
-        { id: a, kind: "fixed", pours: [[pot, 10]] },
-        { id: b, kind: "fixed", pours: [[pot, 20]] },
+        { id: a, kind: "fixed", pours: [[pot, 1000]] },
+        { id: b, kind: "fixed", pours: [[pot, 2000]] },
       ]);
 
       expect(() => pipe.reorder([a, a])).toThrow(
@@ -201,7 +201,7 @@ describe("allocation pipe", () => {
             [kept, 20],
           ],
         },
-        { id: emptied, kind: "fixed", pours: [[removed, 100]] },
+        { id: emptied, kind: "fixed", pours: [[removed, 10000]] },
       ]);
 
       pipe.removePot(removed.data.id);
@@ -226,22 +226,22 @@ describe("allocation pipe", () => {
         {
           id: narrowed,
           kind: "fixed",
-          pours: [[pot, 10]],
+          pours: [[pot, 1000]],
           criteria: { tags: [removed, kept] },
         },
         {
           id: named,
           kind: "fixed",
-          pours: [[pot, 10]],
+          pours: [[pot, 1000]],
           criteria: { nameContains: "salary", tags: [removed] },
         },
         {
           id: emptied,
           kind: "fixed",
-          pours: [[pot, 10]],
+          pours: [[pot, 1000]],
           criteria: { tags: [removed] },
         },
-        { id: untouched, kind: "fixed", pours: [[pot, 10]] },
+        { id: untouched, kind: "fixed", pours: [[pot, 1000]] },
       ]);
 
       pipe.removeTag(removed.data.id);

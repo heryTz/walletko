@@ -3,10 +3,15 @@ import type { AllocationRuleDTO } from "src/server/contracts/allocation-rule";
 import type { PotWithBalanceDTO } from "src/server/contracts/pot";
 import {
   addAllocationRuleFn,
+  editAllocationRuleFn,
   listAllocationRulesFn,
   testAllocationCriteriaFn,
 } from "src/server/functions/allocation-rules.fn";
-import { getTotalBalanceFn, listPotsFn } from "src/server/functions/pots.fn";
+import {
+  createPotTransferFn,
+  getTotalBalanceFn,
+  listPotsFn,
+} from "src/server/functions/pots.fn";
 import { listTagsFn } from "src/server/functions/tags.fn";
 import { renderRoute } from "tests/helpers/render-route";
 
@@ -242,5 +247,88 @@ describe("pots page", () => {
         },
       }),
     );
+  });
+
+  it("edits a fixed rule in cents, rejecting more than two decimals", async () => {
+    vi.mocked(editAllocationRuleFn).mockResolvedValue(undefined);
+    const { user } = await renderPotsPage(
+      [general, savings],
+      [
+        {
+          id: "rule-1",
+          criteria: everyIncome,
+          kind: "fixed",
+          pours: [{ potId: "pot-savings", value: 1999 }],
+        },
+      ],
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for rule 1" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const amount = await screen.findByRole("spinbutton", {
+      name: "Savings amount",
+    });
+    expect(amount).toHaveValue(19.99);
+
+    await user.clear(amount);
+    await user.type(amount, "1.135");
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+    expect(
+      await screen.findByText("Enter an amount with at most two decimals."),
+    ).toBeInTheDocument();
+    expect(editAllocationRuleFn).not.toHaveBeenCalled();
+
+    await user.clear(amount);
+    await user.type(amount, "1.13");
+    await user.click(screen.getByRole("button", { name: "Save rule" }));
+    await vi.waitFor(() =>
+      expect(editAllocationRuleFn).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          kind: "fixed",
+          pours: [{ potId: "pot-savings", value: 113 }],
+        }),
+      }),
+    );
+  });
+
+  it("transfers up to the exact balance of the source pot, in cents", async () => {
+    vi.mocked(createPotTransferFn).mockResolvedValue(undefined);
+    const { user } = await renderPotsPage(
+      [general, makePot({ id: "pot-savings", name: "Savings", balance: 29 })],
+      [],
+    );
+
+    await user.click(await screen.findByRole("button", { name: /Transfer/ }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getAllByRole("button", { name: /Select pot/ })[0],
+    );
+    await user.click(await screen.findByRole("option", { name: /Savings/ }));
+    await user.click(
+      within(dialog).getByRole("button", { name: /Select pot/ }),
+    );
+    await user.click(await screen.findByRole("option", { name: /General/ }));
+    const amount = within(dialog).getByRole("spinbutton");
+    const submit = within(dialog).getByRole("button", { name: "Transfer" });
+
+    await user.type(amount, "0.3");
+    await user.click(submit);
+    expect(
+      await screen.findByText("Amount exceeds available balance."),
+    ).toBeInTheDocument();
+
+    await user.clear(amount);
+    await user.type(amount, "0.29");
+    await user.click(submit);
+    await vi.waitFor(() => expect(createPotTransferFn).toHaveBeenCalled());
+    expect(vi.mocked(createPotTransferFn).mock.calls[0][0]).toEqual({
+      data: {
+        fromPotId: "pot-savings",
+        toPotId: "pot-general",
+        amount: 29,
+      },
+    });
   });
 });

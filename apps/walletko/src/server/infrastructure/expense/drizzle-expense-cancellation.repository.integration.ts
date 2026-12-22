@@ -45,11 +45,11 @@ describe("DrizzleExpenseCancellationRepository", () => {
       id: Id.generate(),
       cancelsTransactionId: new Id(expense.id),
       name: new Name("Cancellation: Car"),
-      amount: new Money(75),
+      amount: new Money(7500),
       userId: new Id(userId),
       lines: [
-        { potId: new Id(potA.id), amount: new Money(50) },
-        { potId: new Id(potB.id), amount: new Money(25) },
+        { potId: new Id(potA.id), amount: new Money(5000) },
+        { potId: new Id(potB.id), amount: new Money(2500) },
       ],
       createdAt: new Datetime("2026-03-02"),
     });
@@ -91,7 +91,7 @@ describe("DrizzleExpenseCancellationRepository", () => {
       id: Id.generate(),
       cancelsTransactionId: new Id(expense.id),
       name: new Name("Cancellation: Car"),
-      amount: new Money(10),
+      amount: new Money(1000),
       userId: new Id(userId),
       lines: [],
       createdAt: Datetime.now(),

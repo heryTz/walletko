@@ -42,7 +42,7 @@ export class CancelIncomeService {
         return [
           {
             name: pot?.data.name.value ?? "an archived pot",
-            shortfall: allocation.data.amount.rawCents,
+            shortfall: allocation.data.amount.cents,
           },
         ];
       }
@@ -51,7 +51,7 @@ export class CancelIncomeService {
           {
             name: snapshot.data.pot.data.name.value,
             shortfall:
-              allocation.data.amount.rawCents - snapshot.data.balance.rawCents,
+              allocation.data.amount.cents - snapshot.data.balance.cents,
           },
         ];
       }

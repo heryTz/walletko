@@ -18,6 +18,7 @@ import {
   addAllocationRuleFn,
   editAllocationRuleFn,
 } from "src/server/functions/allocation-rules.fn";
+import { INVALID_AMOUNT } from "src/shared/form/amount-schema";
 import { useAppForm } from "src/shared/form/form-setup";
 import { useFormatError } from "src/shared/lib/use-format-error";
 import { cn } from "src/shared/lib/utils";
@@ -71,7 +72,7 @@ const allocationRuleFormSchema = z
           potId: z.string(),
           name: z.string(),
           percentage: z.number().int().min(0),
-          amount: z.number().min(0),
+          amount: z.number().or(z.nan()),
         }),
       )
       .min(1, "Add at least one pot."),
@@ -81,7 +82,18 @@ const allocationRuleFormSchema = z
       d.kind === "fixed" ||
       d.pours.reduce((s, p) => s + p.percentage, 0) <= 100,
     { message: "Percentages cannot total more than 100%.", path: ["pours"] },
-  );
+  )
+  .superRefine((d, ctx) => {
+    if (d.kind !== "fixed") return;
+    d.pours.forEach((pour, i) => {
+      if (Number.isSafeInteger(pour.amount) && pour.amount >= 0) return;
+      ctx.addIssue({
+        code: "custom",
+        message: INVALID_AMOUNT,
+        path: ["pours", i, "amount"],
+      });
+    });
+  });
 
 const toPercentage = (draft: string) =>
   draft === "" ? 0 : Math.min(100, Math.max(0, Math.round(Number(draft))));
@@ -100,7 +112,7 @@ const toDrafts = (
     potId: pour.potId,
     name: pots.find((p) => p.id === pour.potId)?.name ?? "Unknown pot",
     percentage: rule?.kind === "percentage" ? pour.value : 0,
-    amount: rule?.kind === "fixed" ? pour.value / 100 : 0,
+    amount: rule?.kind === "fixed" ? pour.value : 0,
   }));
 
 const ruleFormOptions = (

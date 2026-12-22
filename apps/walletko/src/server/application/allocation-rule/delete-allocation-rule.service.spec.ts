@@ -16,8 +16,8 @@ const setup = () => {
   const uow = mockPort<UnitOfWork>();
   pipeRepo.findByUser.mockResolvedValue(
     makeAllocationPipe([
-      { id: keptId, kind: "fixed", pours: [[pot, 10]] },
-      { id: deletedId, kind: "fixed", pours: [[pot, 20]] },
+      { id: keptId, kind: "fixed", pours: [[pot, 1000]] },
+      { id: deletedId, kind: "fixed", pours: [[pot, 2000]] },
     ]),
   );
   const service = new DeleteAllocationRuleService({ pipeRepo, uow });

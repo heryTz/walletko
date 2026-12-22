@@ -37,7 +37,7 @@ export class AllocationPipe {
     }
     add({ potId: defaultPotId, amount: left });
     return merged.filter(
-      (m) => m.potId.isEqual(defaultPotId) || m.amount.rawCents > 0,
+      (m) => m.potId.isEqual(defaultPotId) || m.amount.cents > 0,
     );
   }
 

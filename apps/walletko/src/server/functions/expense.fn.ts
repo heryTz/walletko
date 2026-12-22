@@ -24,7 +24,7 @@ const payExpenseSchema = z.object({
   name: z.string().trim().min(1),
   tags: z.array(tagSchema),
   drawFrom: z.array(
-    z.object({ potId: z.string(), amount: z.number().positive() }),
+    z.object({ potId: z.string(), amount: z.number().int().positive() }),
   ),
   createdAt: z.coerce.date().optional(),
 });
@@ -72,7 +72,7 @@ export const getExpenseFn = createServerFn({ method: "GET" })
     return {
       id: d.id.value,
       name: d.name.value,
-      amount: d.amount.rawCents,
+      amount: d.amount.cents,
       createdAt: d.createdAt.value,
       tags: d.tags.map((t) => ({
         id: t.data.id.value,
@@ -80,7 +80,7 @@ export const getExpenseFn = createServerFn({ method: "GET" })
       })),
       allocations: d.allocations.map((a) => ({
         potId: a.data.potId.value,
-        amount: a.data.amount.rawCents,
+        amount: a.data.amount.cents,
       })),
     };
   });
