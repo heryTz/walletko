@@ -185,7 +185,6 @@ export function AddExpenseDialog({
                 const topLevelError = drawFromField.state.meta.isValid
                   ? undefined
                   : formatError(drawFromField.state.meta.errors);
-                const total = entries.reduce((s, e) => s + (e.amount || 0), 0);
 
                 return (
                   <FormField label="Draw from" error={topLevelError}>
@@ -235,7 +234,17 @@ export function AddExpenseDialog({
 
                       {entries.length > 0 && (
                         <p className="text-sm tabular-nums text-right text-muted-foreground">
-                          Total: <Money value={total} />
+                          Total:{" "}
+                          <f.Subscribe
+                            selector={(s) =>
+                              s.values.drawFrom.reduce(
+                                (sum, e) => sum + (e.amount || 0),
+                                0,
+                              )
+                            }
+                          >
+                            {(total) => <Money value={total} />}
+                          </f.Subscribe>
                         </p>
                       )}
                     </div>

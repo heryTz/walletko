@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import type { PotWithBalanceDTO } from "src/server/contracts/pot";
 import type { TransactionDTO } from "src/server/contracts/transaction";
 import { payExpenseFn } from "src/server/functions/expense.fn";
 import { receiveIncomeFn } from "src/server/functions/income.fn";
@@ -28,6 +29,17 @@ const makeList = (items: TransactionDTO[]): ListResult => ({
   items,
   total: items.length,
   totalPages: 1,
+});
+
+const makePot = (
+  overrides: Partial<PotWithBalanceDTO> & { name: string },
+): PotWithBalanceDTO => ({
+  id: `pot-${overrides.name}`,
+  color: "#4fb8b2",
+  isDefault: false,
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+  balance: 0,
+  ...overrides,
 });
 
 const deferred = <T,>() => {
@@ -198,14 +210,7 @@ describe("transactions page", () => {
     vi.mocked(searchNameSuggestionsFn).mockResolvedValue([]);
     vi.mocked(payExpenseFn).mockResolvedValue({ id: "expense-1" });
     vi.mocked(listPotsFn).mockResolvedValue(
-      ["Savings", "Travel"].map((name) => ({
-        id: `pot-${name}`,
-        name,
-        color: "#4fb8b2",
-        isDefault: false,
-        createdAt: new Date("2026-01-01T00:00:00Z"),
-        balance: 113,
-      })),
+      ["Savings", "Travel"].map((name) => makePot({ name, balance: 113 })),
     );
     const { user } = await renderRoute("/transactions");
 
@@ -237,5 +242,34 @@ describe("transactions page", () => {
         ],
       },
     });
+  });
+
+  it("updates the expense total as the amounts are typed", async () => {
+    vi.mocked(listTagsFn).mockResolvedValue([]);
+    vi.mocked(listTransactionsFn).mockResolvedValue(makeList([]));
+    vi.mocked(searchNameSuggestionsFn).mockResolvedValue([]);
+    vi.mocked(listPotsFn).mockResolvedValue(
+      ["Savings", "Travel"].map((name) => makePot({ name, balance: 113 })),
+    );
+    const { user } = await renderRoute("/transactions");
+
+    const [add] = await screen.findAllByRole("button", { name: "Add" });
+    await user.click(add);
+    await user.click(await screen.findByRole("menuitem", { name: "Expense" }));
+    const dialog = await screen.findByRole("dialog");
+    for (const name of [/Savings/, /Travel/]) {
+      await user.click(within(dialog).getByRole("button", { name: "Add pot" }));
+      await user.click(await screen.findByRole("option", { name }));
+    }
+    const [first, second] = within(dialog).getAllByRole("spinbutton");
+
+    await user.type(first, "1.13");
+    await user.type(second, "0.29");
+
+    await waitFor(() =>
+      expect(within(dialog).getByText(/^Total:/)).toHaveTextContent(
+        "Total: 1,42 Ar",
+      ),
+    );
   });
 });
