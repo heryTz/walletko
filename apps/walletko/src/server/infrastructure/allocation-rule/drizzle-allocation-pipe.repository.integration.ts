@@ -75,8 +75,8 @@ describe("DrizzleAllocationPipeRepository", () => {
           id: fixedId,
           kind: "fixed",
           pours: [
-            [rent, 600.25],
-            [savings, 100],
+            [rent, 60025],
+            [savings, 10000],
           ],
         },
         {
@@ -123,8 +123,8 @@ describe("DrizzleAllocationPipeRepository", () => {
     await repo.save(
       makeAllocationPipe(
         [
-          { id: deleted, kind: "fixed", pours: [[rent, 10]] },
-          { id: kept, kind: "fixed", pours: [[savings, 20]] },
+          { id: deleted, kind: "fixed", pours: [[rent, 1000]] },
+          { id: kept, kind: "fixed", pours: [[savings, 2000]] },
         ],
         userId,
       ),
@@ -151,7 +151,7 @@ describe("DrizzleAllocationPipeRepository", () => {
     const { uow, repo, savings } = await setup(userId);
     await repo.save(
       makeAllocationPipe(
-        [{ kind: "fixed", pours: [[savings, 10]] }],
+        [{ kind: "fixed", pours: [[savings, 1000]] }],
         otherUserId,
       ),
     );
@@ -180,10 +180,10 @@ describe("DrizzleAllocationPipeRepository", () => {
         [
           {
             kind: "fixed",
-            pours: [[savings, 10]],
+            pours: [[savings, 1000]],
             criteria: { nameContains: "salary", tags: [bonus, rent] },
           },
-          { kind: "fixed", pours: [[savings, 20]] },
+          { kind: "fixed", pours: [[savings, 2000]] },
         ],
         userId,
       ),

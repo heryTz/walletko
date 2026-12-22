@@ -27,7 +27,7 @@ export function makePotSnapshot(
 ) {
   return new PotSnapshot({
     pot: makePot({}),
-    balance: new Money(100),
+    balance: new Money(10000),
     ...override,
   });
 }

@@ -34,14 +34,14 @@ describe("ReceiveIncomeService", () => {
 
     await service.execute({
       name: "Mission",
-      amount: 100,
+      amount: 10000,
       tags: [{ id: Id.generate().value, name: "tag" }],
       userId,
     });
 
     const [saved] = incomeRepo.save.mock.calls[0];
     expect(saved.data.name.value).toBe("Mission");
-    expect(saved.data.amount.value).toBe(100);
+    expect(saved.data.amount.rawCents).toBe(10000);
     expect(saved.data.userId.value).toBe(userId);
     expect(saved.data.tags.map((t) => t.data.name.value)).toEqual(["tag"]);
   });
@@ -52,7 +52,7 @@ describe("ReceiveIncomeService", () => {
       makeAllocationPipe([{ kind: "percentage", pours: [[savings, 40]] }]),
     );
 
-    await service.execute({ name: "Mission", amount: 100, tags: [], userId });
+    await service.execute({ name: "Mission", amount: 10000, tags: [], userId });
 
     const [saved] = incomeRepo.save.mock.calls[0];
     const allocated = saved.data.allocations.map((a) => ({
@@ -73,7 +73,7 @@ describe("ReceiveIncomeService", () => {
 
     await service.execute({
       name: "Mission",
-      amount: 100,
+      amount: 10000,
       tags: [],
       userId,
       createdAt,
@@ -88,7 +88,7 @@ describe("ReceiveIncomeService", () => {
 
     const result = await service.execute({
       name: "Mission",
-      amount: 100,
+      amount: 10000,
       tags: [],
       userId,
     });
@@ -100,7 +100,7 @@ describe("ReceiveIncomeService", () => {
   it("commits the unit of work", async () => {
     const { uow, service } = setup();
 
-    await service.execute({ name: "Mission", amount: 100, tags: [], userId });
+    await service.execute({ name: "Mission", amount: 10000, tags: [], userId });
 
     expect(uow.commit).toHaveBeenCalledTimes(1);
   });

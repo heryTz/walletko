@@ -9,6 +9,7 @@ import { useNameSuggestions } from "src/features/transactions/hooks/use-name-sug
 import { transactionKeys } from "src/features/transactions/queries";
 import type { PotWithBalanceDTO } from "src/server/contracts/pot";
 import { payExpenseFn } from "src/server/functions/expense.fn";
+import { amountSchema } from "src/shared/form/amount-schema";
 import { useAppForm } from "src/shared/form/form-setup";
 import { useFormatError } from "src/shared/lib/use-format-error";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
@@ -45,11 +46,9 @@ const drawFromEntrySchema = z
     potId: z.string(),
     potName: z.string(),
     balance: z.number(),
-    amount: z
-      .number({ error: "Enter a valid amount." })
-      .positive("Amount must be greater than zero."),
+    amount: amountSchema,
   })
-  .refine((e) => e.amount <= e.balance / 100, {
+  .refine((e) => e.amount <= e.balance, {
     message: "Amount exceeds available balance.",
     path: ["amount"],
   });
@@ -186,7 +185,7 @@ export function AddExpenseDialog({
                 const topLevelError = drawFromField.state.meta.isValid
                   ? undefined
                   : formatError(drawFromField.state.meta.errors);
-                const total = entries.reduce((s, e) => s + e.amount, 0);
+                const total = entries.reduce((s, e) => s + (e.amount || 0), 0);
 
                 return (
                   <FormField label="Draw from" error={topLevelError}>
@@ -236,7 +235,7 @@ export function AddExpenseDialog({
 
                       {entries.length > 0 && (
                         <p className="text-sm tabular-nums text-right text-muted-foreground">
-                          Total: <Money value={Math.round(total * 100)} />
+                          Total: <Money value={total} />
                         </p>
                       )}
                     </div>

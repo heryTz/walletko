@@ -41,7 +41,7 @@ describe("DrizzleExpenseRepository", () => {
     const expense = makeExpense({
       id,
       name: new Name("Car"),
-      amount: new Money(75),
+      amount: new Money(7500),
       userId: new Id(userId),
       createdAt: new Datetime("2026-03-01"),
       tags: [makeTag({ name: "transport", userId })],
@@ -49,7 +49,7 @@ describe("DrizzleExpenseRepository", () => {
         makeExpenseAllocation({
           expenseId: id,
           potId: new Id(pot.id),
-          amount: new Money(75),
+          amount: new Money(7500),
         }),
       ],
     });

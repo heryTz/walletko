@@ -26,7 +26,7 @@ const setup = () => {
   potRepo.findAll.mockResolvedValue([savings, rent]);
   pipeRepo.findByUser.mockResolvedValue(
     makeAllocationPipe([
-      { id: ruleId, kind: "fixed", pours: [[rent, 600]] },
+      { id: ruleId, kind: "fixed", pours: [[rent, 60000]] },
       { id: otherId, kind: "percentage", pours: [[savings, 10]] },
     ]),
   );

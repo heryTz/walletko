@@ -4,7 +4,7 @@ import { Money } from "src/server/domain/shared/value-object/money";
 describe("expense allocation", () => {
   it("adjust amount", () => {
     const pa = makeExpenseAllocation({});
-    pa.allocate(new Money(30));
-    expect(pa.data.amount.value).toBe(30);
+    pa.allocate(new Money(3000));
+    expect(pa.data.amount.rawCents).toBe(3000);
   });
 });

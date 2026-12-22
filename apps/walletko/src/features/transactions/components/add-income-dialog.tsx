@@ -6,6 +6,7 @@ import { tagKeys, tagsQuery } from "src/features/tags/queries";
 import { useNameSuggestions } from "src/features/transactions/hooks/use-name-suggestions";
 import { transactionKeys } from "src/features/transactions/queries";
 import { receiveIncomeFn } from "src/server/functions/income.fn";
+import { amountSchema } from "src/shared/form/amount-schema";
 import { useAppForm } from "src/shared/form/form-setup";
 import { totalBalanceQuery } from "src/shared/queries/total-balance";
 import { Alert, AlertDescription } from "src/shared/ui/alert";
@@ -29,9 +30,7 @@ const comboboxOptionSchema = z.object({ value: z.string(), label: z.string() });
 
 const addIncomeSchema = z.object({
   name: z.string().trim().min(1, "Name is required."),
-  amount: z
-    .number({ error: "Enter a valid amount." })
-    .positive("Amount must be greater than zero."),
+  amount: amountSchema,
   date: z.date(),
   tags: z.array(comboboxOptionSchema),
 });

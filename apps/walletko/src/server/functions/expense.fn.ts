@@ -24,7 +24,7 @@ const payExpenseSchema = z.object({
   name: z.string().trim().min(1),
   tags: z.array(tagSchema),
   drawFrom: z.array(
-    z.object({ potId: z.string(), amount: z.number().positive() }),
+    z.object({ potId: z.string(), amount: z.number().int().positive() }),
   ),
   createdAt: z.coerce.date().optional(),
 });

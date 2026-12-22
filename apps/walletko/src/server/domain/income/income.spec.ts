@@ -36,7 +36,7 @@ describe("income", () => {
     it("gives the whole amount to the default pot", () => {
       const defaultPot = makePot({ isDefault: true });
 
-      const income = receive({ amount: 100, pots: [defaultPot] });
+      const income = receive({ amount: 10000, pots: [defaultPot] });
 
       expect(income.data.allocations).toHaveLength(1);
       expect(amountOf(income, defaultPot)).toBe(10000);
@@ -50,7 +50,7 @@ describe("income", () => {
       const travel = makePot({});
 
       const income = receive({
-        amount: 100,
+        amount: 10000,
         pots: [defaultPot, savings, travel],
         rules: [
           {
@@ -73,7 +73,7 @@ describe("income", () => {
       const otherPot = makePot({});
 
       const income = receive({
-        amount: 10.01,
+        amount: 1001,
         pots: [defaultPot, otherPot],
         rules: [{ kind: "percentage", pours: [[otherPot, 50]] }],
       });
@@ -90,14 +90,14 @@ describe("income", () => {
       const savings = makePot({});
 
       const income = receive({
-        amount: 250,
+        amount: 25000,
         pots: [defaultPot, rent, savings],
         rules: [
           {
             kind: "fixed",
             pours: [
-              [rent, 200],
-              [savings, 100],
+              [rent, 20000],
+              [savings, 10000],
             ],
           },
         ],
@@ -116,10 +116,10 @@ describe("income", () => {
       const savings = makePot({});
 
       const income = receive({
-        amount: 1000,
+        amount: 100000,
         pots: [defaultPot, rent, savings],
         rules: [
-          { kind: "fixed", pours: [[rent, 600]] },
+          { kind: "fixed", pours: [[rent, 60000]] },
           { kind: "percentage", pours: [[savings, 50]] },
         ],
       });
@@ -134,10 +134,10 @@ describe("income", () => {
       const savings = makePot({});
 
       const income = receive({
-        amount: 100,
+        amount: 10000,
         pots: [defaultPot, savings],
         rules: [
-          { kind: "fixed", pours: [[savings, 10]] },
+          { kind: "fixed", pours: [[savings, 1000]] },
           { kind: "percentage", pours: [[savings, 50]] },
         ],
       });
@@ -160,13 +160,13 @@ describe("income", () => {
       const bonus = makeTag({ name: "bonus" });
 
       const income = receive({
-        amount: 1000,
+        amount: 100000,
         name: "Salaire de mars",
         pots: [defaultPot, rent, savings],
         rules: [
           {
             kind: "fixed",
-            pours: [[rent, 600]],
+            pours: [[rent, 60000]],
             criteria: { nameContains: "SALAIRE" },
           },
           {
@@ -188,7 +188,7 @@ describe("income", () => {
       const bonus = makeTag({ name: "bonus" });
 
       const income = receive({
-        amount: 100,
+        amount: 10000,
         tags: [makeTag({ name: "other" }), bonus],
         pots: [defaultPot, savings],
         rules: [
@@ -209,7 +209,7 @@ describe("income", () => {
     const savings = makePot({});
 
     const income = receive({
-      amount: 100,
+      amount: 10000,
       pots: [defaultPot, savings],
       rules: [{ kind: "percentage", pours: [[savings, 0]] }],
     });
@@ -223,7 +223,7 @@ describe("income", () => {
     const b = makePot({});
 
     const income = receive({
-      amount: 0.99,
+      amount: 99,
       pots: [defaultPot, a, b],
       rules: [
         {
@@ -244,7 +244,7 @@ describe("income", () => {
   });
 
   it("throws when no default pot is provided", () => {
-    expect(() => receive({ amount: 10, pots: [makePot({})] })).toThrow(
+    expect(() => receive({ amount: 1000, pots: [makePot({})] })).toThrow(
       "No default pot provided",
     );
   });
@@ -253,7 +253,7 @@ describe("income", () => {
     const customDate = new Date("2025-01-15");
     const income = Income.create({
       name: new Name("Salary"),
-      amount: new Money(1000),
+      amount: new Money(100000),
       tags: [],
       pots: [makePot({ isDefault: true })],
       pipe: makeAllocationPipe([]),
@@ -265,7 +265,7 @@ describe("income", () => {
 
   it("update changes name, date, and tags", () => {
     const income = receive({
-      amount: 500,
+      amount: 50000,
       pots: [makePot({ isDefault: true })],
     });
 
@@ -283,7 +283,7 @@ describe("income", () => {
 
   it("update does not change amount or allocations", () => {
     const income = receive({
-      amount: 500,
+      amount: 50000,
       pots: [makePot({ isDefault: true })],
     });
 
@@ -293,8 +293,8 @@ describe("income", () => {
       tags: [],
     });
 
-    expect(income.data.amount.value).toBe(500);
+    expect(income.data.amount.rawCents).toBe(50000);
     expect(income.data.allocations.length).toBe(1);
-    expect(income.data.allocations[0].data.amount.value).toBe(500);
+    expect(income.data.allocations[0].data.amount.rawCents).toBe(50000);
   });
 });

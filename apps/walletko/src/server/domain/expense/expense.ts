@@ -67,14 +67,14 @@ export class Expense {
           updatedAt: null,
         }),
     );
-    const sumAmount = params.selectedPots.reduce((acc, cur) => {
-      acc += cur.amount.value;
-      return acc;
-    }, 0);
+    const total = params.selectedPots.reduce(
+      (sum, pot) => sum.add(pot.amount),
+      new Money(0),
+    );
     return new Expense({
       id: expenseId,
       name: params.name,
-      amount: new Money(sumAmount),
+      amount: total,
       userId: params.userId,
       tags: params.tags,
       allocations,

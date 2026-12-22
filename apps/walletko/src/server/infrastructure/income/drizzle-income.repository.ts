@@ -163,7 +163,7 @@ export class DrizzleIncomeRepository implements IncomeRepository {
           id: new Id(row.id),
           incomeId: new Id(txRow.id),
           potId: new Id(row.potId),
-          amount: Money.fromCents(row.amount),
+          amount: new Money(row.amount),
           createdAt: new Datetime(row.createdAt),
           updatedAt: row.updatedAt ? new Datetime(row.updatedAt) : null,
         }),
@@ -194,7 +194,7 @@ export class DrizzleIncomeRepository implements IncomeRepository {
     return new Income({
       id: new Id(txRow.id),
       name: new Name(txRow.name),
-      amount: Money.fromCents(txRow.amount),
+      amount: new Money(txRow.amount),
       userId: new Id(txRow.userId),
       createdAt: new Datetime(txRow.createdAt),
       updatedAt: txRow.updatedAt ? new Datetime(txRow.updatedAt) : null,

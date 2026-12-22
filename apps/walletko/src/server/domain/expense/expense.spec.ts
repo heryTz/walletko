@@ -15,7 +15,7 @@ describe("expense", () => {
     expect(() =>
       Expense.create({
         name: new Name("Expense"),
-        selectedPots: [{ id: selectedPot.data.id, amount: new Money(10) }],
+        selectedPots: [{ id: selectedPot.data.id, amount: new Money(1000) }],
         pots: [],
         tags: [],
         userId,
@@ -41,7 +41,7 @@ describe("expense", () => {
     expect(() =>
       Expense.create({
         name: new Name("Expense"),
-        selectedPots: [{ id: Id.generate(), amount: new Money(10) }],
+        selectedPots: [{ id: Id.generate(), amount: new Money(1000) }],
         pots: [potSnapshot],
         tags: [],
         userId,
@@ -50,12 +50,12 @@ describe("expense", () => {
   });
 
   it("throws when a selected pot has insufficient balance", () => {
-    const potSnapshot = makePotSnapshot({ balance: new Money(100) });
+    const potSnapshot = makePotSnapshot({ balance: new Money(10000) });
     expect(() =>
       Expense.create({
         name: new Name("Expense"),
         selectedPots: [
-          { id: potSnapshot.data.pot.data.id, amount: new Money(101) },
+          { id: potSnapshot.data.pot.data.id, amount: new Money(10100) },
         ],
         pots: [potSnapshot],
         tags: [],
@@ -65,17 +65,32 @@ describe("expense", () => {
   });
 
   it("allows spending the exact pot balance", () => {
-    const potSnapshot = makePotSnapshot({ balance: new Money(100) });
+    const potSnapshot = makePotSnapshot({ balance: new Money(10000) });
     const expense = Expense.create({
       name: new Name("Expense"),
       selectedPots: [
-        { id: potSnapshot.data.pot.data.id, amount: new Money(100) },
+        { id: potSnapshot.data.pot.data.id, amount: new Money(10000) },
       ],
       pots: [potSnapshot],
       tags: [],
       userId,
     });
-    expect(expense.data.amount.value).toBe(100);
-    expect(expense.data.allocations[0].data.amount.value).toBe(100);
+    expect(expense.data.amount.rawCents).toBe(10000);
+    expect(expense.data.allocations[0].data.amount.rawCents).toBe(10000);
+  });
+
+  it("adds up the selected pots to the cent", () => {
+    const snapshots = [makePotSnapshot({}), makePotSnapshot({})];
+    const expense = Expense.create({
+      name: new Name("Expense"),
+      selectedPots: [
+        { id: snapshots[0].data.pot.data.id, amount: new Money(29) },
+        { id: snapshots[1].data.pot.data.id, amount: new Money(113) },
+      ],
+      pots: snapshots,
+      tags: [],
+      userId,
+    });
+    expect(expense.data.amount.rawCents).toBe(142);
   });
 });

@@ -2,52 +2,32 @@ import { Money } from "src/server/domain/shared/value-object/money";
 import { Percentage } from "src/server/domain/shared/value-object/percentage";
 
 describe("money", () => {
-  it("throws when negative value", () => {
-    expect(() => new Money(-1)).toThrow();
+  it("holds the cents it is given", () => {
+    expect(new Money(1033).rawCents).toBe(1033);
+    expect(new Money(0).rawCents).toBe(0);
   });
 
-  it("return value", () => {
-    const m = new Money(10);
-    expect(m.value).toBe(10);
-  });
-
-  it("return raw cents", () => {
-    const m = new Money(10.33);
-    expect(m.rawCents).toBe(1033);
-  });
-
-  it("return nearest value (upper)", () => {
-    const m = new Money(10.336);
-    expect(m.value).toBe(10.33);
-  });
-
-  it("return nearest value (lower)", () => {
-    const m = new Money(10.334);
-    expect(m.value).toBe(10.33);
-  });
-
-  it("return nearest cents (upper)", () => {
-    const m = new Money(10.336);
-    expect(m.rawCents).toBe(1033);
-  });
-
-  it("return nearest cents (lower)", () => {
-    const m = new Money(10.334);
-    expect(m.rawCents).toBe(1033);
-  });
+  it.each([-1, 10.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    "throws when built from %s",
+    (cents) => {
+      expect(() => new Money(cents)).toThrow(
+        "Money must be a non-negative integer number of cents",
+      );
+    },
+  );
 
   it("add cents", () => {
     const m1 = new Money(10);
     const m2 = new Money(20);
     const total = m1.add(m2);
-    expect(total.value).toBe(30.0);
+    expect(total.rawCents).toBe(30);
   });
 
   it("substract cents", () => {
     const m1 = new Money(30);
     const m2 = new Money(10);
     const total = m1.substract(m2);
-    expect(total.value).toBe(20.0);
+    expect(total.rawCents).toBe(20);
   });
 
   it("throws when substracting more than available", () => {
@@ -75,27 +55,17 @@ describe("money", () => {
   });
 
   it("percent of", () => {
-    const m1 = new Money(50);
-    const m2 = m1.percentOf(new Percentage(25));
-    expect(m2.value).toBe(12.5);
-  });
-
-  it("percent 30% of 30 amount", () => {
-    const m1 = new Money(30);
-    const m2 = m1.percentOf(new Percentage(30));
-    expect(m2.value).toBe(9);
-  });
-
-  it("keeps the exact cents when built from cents", () => {
-    expect(Money.fromCents(29).rawCents).toBe(29);
+    const m = new Money(5000).percentOf(new Percentage(25));
+    expect(m.rawCents).toBe(1250);
   });
 
   it("takes a percentage without losing a cent to float error", () => {
-    const m = Money.fromCents(100).percentOf(new Percentage(29));
+    const m = new Money(100).percentOf(new Percentage(29));
     expect(m.rawCents).toBe(29);
   });
 
-  it("keeps the exact cents of an amount that does not survive a float round trip", () => {
-    expect(new Money(19.99).rawCents).toBe(1999);
+  it("rounds a percentage down to the cent", () => {
+    const m = new Money(101).percentOf(new Percentage(50));
+    expect(m.rawCents).toBe(50);
   });
 });

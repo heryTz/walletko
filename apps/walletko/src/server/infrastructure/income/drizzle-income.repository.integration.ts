@@ -39,12 +39,12 @@ describe("DrizzleIncomeRepository", () => {
     const pot = await insertPot(db, { userId });
     const income = makeIncome({
       name: new Name("Salary"),
-      amount: new Money(100),
+      amount: new Money(10000),
       userId: new Id(userId),
       createdAt: new Datetime("2026-03-01T10:00:00.000Z"),
       tags: [makeTag({ name: "work", userId })],
       allocations: [
-        makePotAllocation({ potId: new Id(pot.id), amount: new Money(100) }),
+        makePotAllocation({ potId: new Id(pot.id), amount: new Money(10000) }),
       ],
     });
     const { uow, repo } = makeRepo();

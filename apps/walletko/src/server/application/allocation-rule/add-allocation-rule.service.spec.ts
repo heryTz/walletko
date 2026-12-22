@@ -48,8 +48,8 @@ describe("AddAllocationRuleService", () => {
       criteria: everyIncome,
       kind: "fixed",
       pours: [
-        { potId: rent.data.id.value, value: 600 },
-        { potId: savings.data.id.value, value: 100.5 },
+        { potId: rent.data.id.value, value: 60000 },
+        { potId: savings.data.id.value, value: 10050 },
       ],
     });
 

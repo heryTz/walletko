@@ -112,7 +112,7 @@ export class DrizzlePotRepository implements PotRepository {
       });
       return new PotSnapshot({
         pot,
-        balance: Money.fromCents(Number(row.balance)),
+        balance: new Money(Number(row.balance)),
       });
     });
   }

@@ -48,7 +48,7 @@ export class ArchivePotService {
       );
       if (!toSnapshot) throw new Error("Destination pot not found");
 
-      const amount = Money.fromCents(balanceCents);
+      const amount = new Money(balanceCents);
       const potName = snapshot.data.pot.data.name.value;
       const transfer = new PotTransfer({
         id: Id.generate(),

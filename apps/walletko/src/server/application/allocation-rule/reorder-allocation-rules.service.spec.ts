@@ -16,8 +16,8 @@ const setup = () => {
   const uow = mockPort<UnitOfWork>();
   pipeRepo.findByUser.mockResolvedValue(
     makeAllocationPipe([
-      { id: first, kind: "fixed", pours: [[pot, 10]] },
-      { id: second, kind: "fixed", pours: [[pot, 20]] },
+      { id: first, kind: "fixed", pours: [[pot, 1000]] },
+      { id: second, kind: "fixed", pours: [[pot, 2000]] },
     ]),
   );
   const service = new ReorderAllocationRulesService({ pipeRepo, uow });

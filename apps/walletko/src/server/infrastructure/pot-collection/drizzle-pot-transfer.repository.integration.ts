@@ -42,10 +42,10 @@ describe("DrizzlePotTransferRepository", () => {
     const transfer = new PotTransfer({
       id: Id.generate(),
       name: new Name("Savings → Travel"),
-      amount: Money.fromCents(2500),
+      amount: new Money(2500),
       userId,
       fromPotId: from.data.id,
-      targets: [{ potId: to.data.id, amount: Money.fromCents(2500) }],
+      targets: [{ potId: to.data.id, amount: new Money(2500) }],
       createdAt: new Datetime("2026-03-01T10:00:00Z"),
     });
     return {

@@ -10,7 +10,7 @@ export function makeExpenseAllocation(
     id: Id.generate(),
     potId: Id.generate(),
     expenseId: Id.generate(),
-    amount: new Money(10),
+    amount: new Money(1000),
     createdAt: new Datetime("2026-01-01"),
     updatedAt: null,
     ...override,

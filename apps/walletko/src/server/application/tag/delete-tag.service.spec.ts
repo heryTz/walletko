@@ -46,10 +46,10 @@ describe("DeleteTagService", () => {
         {
           id: named,
           kind: "fixed",
-          pours: [[pot, 10]],
+          pours: [[pot, 1000]],
           criteria: { nameContains: "salary", tags: [tag] },
         },
-        { kind: "fixed", pours: [[pot, 10]], criteria: { tags: [tag] } },
+        { kind: "fixed", pours: [[pot, 1000]], criteria: { tags: [tag] } },
       ]);
 
       await service.execute({ tagId: idOf(tag), userId });

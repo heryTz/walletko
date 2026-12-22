@@ -83,7 +83,7 @@ export class DrizzleAllocationPipeRepository
       kind,
       pours: pours.map((p) => ({
         potId: new Id(p.potId),
-        amount: Money.fromCents(p.value),
+        amount: new Money(p.value),
       })),
     });
   }

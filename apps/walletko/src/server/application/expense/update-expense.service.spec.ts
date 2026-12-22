@@ -11,7 +11,7 @@ const userId = Id.generate().value;
 const setup = () => {
   const expense = makeExpense({
     userId: new Id(userId),
-    amount: new Money(1000),
+    amount: new Money(100000),
   });
   const expenseRepo = mockPort<ExpenseRepository>();
   const uow = mockPort<UnitOfWork>();

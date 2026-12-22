@@ -19,7 +19,7 @@ import { z } from "zod";
 
 const receiveIncomeSchema = z.object({
   name: z.string().trim().min(1),
-  amount: z.number().positive(),
+  amount: z.number().int().positive(),
   tags: z.array(
     z.object({ id: z.string().nullable(), name: z.string().trim().min(1) }),
   ),

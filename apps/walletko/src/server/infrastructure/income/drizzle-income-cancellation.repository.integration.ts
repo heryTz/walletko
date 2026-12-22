@@ -40,7 +40,7 @@ describe("DrizzleIncomeCancellationRepository", () => {
       id: Id.generate(),
       cancelsTransactionId: Id.generate(),
       name: new Name("Cancellation: Salary"),
-      amount: new Money(75),
+      amount: new Money(7500),
       userId: Id.generate(),
       lines: [],
       createdAt: new Datetime("2026-03-02T00:00:00.000Z"),
@@ -84,8 +84,8 @@ describe("DrizzleIncomeCancellationRepository", () => {
     const cancellation = makeCancellation({
       userId: new Id(userId),
       lines: [
-        { potId: new Id(potA.id), amount: new Money(50) },
-        { potId: new Id(potB.id), amount: new Money(25) },
+        { potId: new Id(potA.id), amount: new Money(5000) },
+        { potId: new Id(potB.id), amount: new Money(2500) },
       ],
     });
 

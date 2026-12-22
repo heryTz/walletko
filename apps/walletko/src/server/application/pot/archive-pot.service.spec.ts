@@ -29,7 +29,7 @@ const setup = (
   const uow = mockPort<UnitOfWork>();
   potRepo.findSnapshot.mockResolvedValue(
     balances.map(({ pot, cents }) =>
-      makePotSnapshot({ pot, balance: Money.fromCents(cents) }),
+      makePotSnapshot({ pot, balance: new Money(cents) }),
     ),
   );
   const service = new ArchivePotService({
@@ -83,7 +83,7 @@ describe("ArchivePotService", () => {
               [other, 20],
             ],
           },
-          { kind: "fixed", pours: [[pot, 100]] },
+          { kind: "fixed", pours: [[pot, 10000]] },
         ],
       );
 
